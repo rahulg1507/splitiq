@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
 import './App.css';
 import { auth } from './firebase/config';
@@ -8,6 +8,8 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Groups from './pages/Groups';
 import GroupDetails from './pages/GroupDetails';
+import Activity from './pages/Activity';
+import Settings from './pages/Settings';
 import AppLayout from './components/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -25,14 +27,22 @@ function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login user={user} authLoading={authLoading} />} />
-        <Route element={<ProtectedRoute user={user} loading={authLoading}><AppLayout user={user} /></ProtectedRoute>}>
+        <Route element={<ProtectedRoute user={user} loading={authLoading}><AppLayout user={user} authLoading={authLoading} /></ProtectedRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/groups" element={<Groups />} />
           <Route path="/groups/:groupId" element={<GroupDetails />} />
+          <Route path="/activity" element={<Activity />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
+        <Route path="*" element={<FallbackRoute user={user} loading={authLoading} />} />
       </Routes>
     </BrowserRouter>
   );
+}
+
+function FallbackRoute({ user, loading }) {
+  if (loading) return <main className="route-loading" aria-live="polite">Checking your session…</main>;
+  return <Navigate to={user ? '/dashboard' : '/login'} replace />;
 }
 
 export default App;

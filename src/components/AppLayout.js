@@ -5,7 +5,7 @@ import { auth } from '../firebase/config';
 import Sidebar from './Sidebar';
 import '../dashboard.css';
 
-function AppLayout({ user }) {
+function AppLayout({ user, authLoading }) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -17,7 +17,7 @@ function AppLayout({ user }) {
   return (
     <div className="app-layout">
       <Sidebar user={user} onSignOut={handleSignOut} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="app-main"><header className="mobile-topbar"><button className="mobile-menu-button" type="button" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}>☰</button><NavBrand /><button className="mobile-user-avatar" type="button" aria-label="Account">{(user?.displayName || user?.email || 'A').slice(0, 1).toUpperCase()}</button></header><div className="app-content"><Outlet context={{ user }} /></div></div>
+      <div className="app-main"><header className="mobile-topbar"><button className="mobile-menu-button" type="button" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}>☰</button><NavBrand /><button className="mobile-user-avatar" type="button" aria-label="Account">{(user?.displayName || user?.email || 'A').slice(0, 1).toUpperCase()}</button></header><div className="app-content"><Outlet context={{ user, authLoading }} /></div></div>
     </div>
   );
 }

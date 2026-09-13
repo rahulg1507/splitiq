@@ -40,8 +40,12 @@ function CreateGroupModal({ user, onClose, onCreated }) {
       });
       onCreated(trimmedName);
       onClose();
-    } catch {
-      setError('We could not create that group. Check your connection and try again.');
+    } catch (creationError) {
+      console.error('[SplitIQ] Failed to create group in Firestore:', creationError);
+      if (creationError?.code === 'permission-denied') setError('Firestore denied this group creation. Make sure you are signed in and the deployed rules allow authenticated users to create groups.');
+      else if (creationError?.code === 'unavailable') setError('Firestore is temporarily unavailable. Check your connection and try again.');
+      else if (creationError?.code === 'failed-precondition') setError('Firestore is not ready for this write. Check the browser console for details.');
+      else setError(`We could not create that group${creationError?.message ? `: ${creationError.message}` : '. Check your connection and try again.'}`);
     } finally {
       setLoading(false);
     }

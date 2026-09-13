@@ -5,8 +5,8 @@ import GroupCard from '../components/GroupCard';
 import useUserGroups from '../hooks/useUserGroups';
 
 function Groups() {
-  const { user } = useOutletContext();
-  const { groups, loading, error } = useUserGroups(user);
+  const { user, authLoading } = useOutletContext();
+  const { groups, loading, error } = useUserGroups(user, authLoading);
   const [modalOpen, setModalOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
