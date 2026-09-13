@@ -40,7 +40,7 @@ function CreateGroupModal({ user, onClose, onCreated }) {
       });
       onCreated(trimmedName);
       onClose();
-    } catch (creationError) {
+    } catch {
       setError('We could not create that group. Check your connection and try again.');
     } finally {
       setLoading(false);

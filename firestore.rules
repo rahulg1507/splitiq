@@ -22,11 +22,28 @@ service cloud.firestore {
         && request.resource.data.members.hasAny([request.auth.uid]);
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
 
-      match /expenses/{expenseId} {
-        allow read: if isGroupMember(groupId);
-        allow create, update: if isGroupMember(groupId);
-        allow delete: if isGroupMember(groupId);
+    }
+
+    match /expenses/{expenseId} {
+      function expenseGroup() {
+        return get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data;
       }
+
+      function requestedExpenseGroup() {
+        return get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data;
+      }
+
+      allow read: if signedIn() && expenseGroup().members.hasAny([request.auth.uid]);
+      allow create: if signedIn()
+        && requestedExpenseGroup().members.hasAny([request.auth.uid])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.paidBy in requestedExpenseGroup().members
+        && request.resource.data.splits.keys().hasOnly(requestedExpenseGroup().members)
+        && request.resource.data.splits.keys().size() > 0
+        && request.resource.data.amountCents is int
+        && request.resource.data.amountCents > 0;
+      allow update: if false;
+      allow delete: if signedIn() && expenseGroup().members.hasAny([request.auth.uid]);
     }
   }
 }
