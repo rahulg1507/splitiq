@@ -20,8 +20,7 @@ function Dashboard() {
       <div className="dashboard-placeholder__card">
         <span className="brand-mark" aria-hidden="true">ϟ</span>
         <p className="eyebrow">SPLITIQ</p>
-        <h1>Authentication successful.</h1>
-        <p>Dashboard coming next.</p>
+        <h1>Authentication successful. Dashboard coming next.</h1>
         <button className="button button--primary" type="button" onClick={handleSignOut}>Sign out</button>
       </div>
     </main>
