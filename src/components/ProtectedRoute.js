@@ -1,11 +1,13 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 
 function ProtectedRoute({ user, loading, children }) {
   if (loading) {
     return <main className="route-loading" aria-live="polite">Checking your session…</main>;
   }
 
-  return user ? children : <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
+
+  return children || <Outlet />;
 }
 
 export default ProtectedRoute;

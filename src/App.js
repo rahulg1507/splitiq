@@ -1,31 +1,15 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { onAuthStateChanged } from 'firebase/auth';
 import './App.css';
 import { auth } from './firebase/config';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import Groups from './pages/Groups';
+import GroupDetails from './pages/GroupDetails';
+import AppLayout from './components/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
-
-function Dashboard() {
-  const navigate = useNavigate();
-
-  const handleSignOut = async () => {
-    await signOut(auth);
-    navigate('/login', { replace: true });
-  };
-
-  return (
-    <main className="dashboard-placeholder">
-      <div className="dashboard-placeholder__card">
-        <span className="brand-mark" aria-hidden="true">ϟ</span>
-        <p className="eyebrow">SPLITIQ</p>
-        <h1>Authentication successful. Dashboard coming next.</h1>
-        <button className="button button--primary" type="button" onClick={handleSignOut}>Sign out</button>
-      </div>
-    </main>
-  );
-}
 
 function App() {
   const [user, setUser] = useState(null);
@@ -41,7 +25,11 @@ function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login user={user} authLoading={authLoading} />} />
-        <Route path="/dashboard" element={<ProtectedRoute user={user} loading={authLoading}><Dashboard /></ProtectedRoute>} />
+        <Route element={<ProtectedRoute user={user} loading={authLoading}><AppLayout user={user} /></ProtectedRoute>}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/groups" element={<Groups />} />
+          <Route path="/groups/:groupId" element={<GroupDetails />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );
