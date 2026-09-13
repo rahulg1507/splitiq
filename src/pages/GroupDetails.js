@@ -3,7 +3,9 @@ import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import AddExpenseModal from '../components/AddExpenseModal';
 import ExpenseCard from '../components/ExpenseCard';
+import SettleUpModal from '../components/SettleUpModal';
 import { db } from '../firebase/config';
+import { applySettlements, calculateBalances, minimumTransactions } from '../utils/settlement';
 
 function formatMoney(cents, currency) {
   return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(cents || 0) / 100);
@@ -15,12 +17,16 @@ function GroupDetails() {
   const navigate = useNavigate();
   const [group, setGroup] = useState(null);
   const [expenses, setExpenses] = useState([]);
+  const [settlements, setSettlements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expensesLoading, setExpensesLoading] = useState(true);
+  const [settlementsLoading, setSettlementsLoading] = useState(true);
   const [error, setError] = useState('');
   const [expensesError, setExpensesError] = useState('');
+  const [settlementsError, setSettlementsError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [settlementModalOpen, setSettlementModalOpen] = useState(false);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -44,6 +50,7 @@ function GroupDetails() {
       setGroup({ id: snapshot.id, ...groupData });
       setLoading(false);
     }, (snapshotError) => {
+      console.error('[SplitIQ] Failed to load group:', snapshotError);
       setLoading(false);
       if (snapshotError.code === 'permission-denied') setAccessDenied(true);
       else setError('We could not load this group. Check your connection and try again.');
@@ -66,23 +73,63 @@ function GroupDetails() {
       setExpenses(nextExpenses);
       setExpensesLoading(false);
     }, (snapshotError) => {
+      console.error('[SplitIQ] Failed to load group expenses:', snapshotError);
       setExpensesError(snapshotError.code === 'permission-denied' ? 'You do not have access to this group’s expenses.' : 'We could not load the expense list.');
       setExpensesLoading(false);
     });
     return unsubscribe;
   }, [group, groupId]);
 
-  const members = useMemo(() => group ? group.members.map((uid, index) => ({ uid, email: group.memberEmails?.[index] || uid })) : [], [group]);
+  useEffect(() => {
+    if (!group) {
+      setSettlements([]);
+      setSettlementsLoading(false);
+      return undefined;
+    }
+    setSettlementsLoading(true);
+    setSettlementsError('');
+    const settlementsQuery = query(collection(db, 'settlements'), where('groupId', '==', groupId));
+    const unsubscribe = onSnapshot(settlementsQuery, (snapshot) => {
+      const nextSettlements = snapshot.docs.map((settlementDocument) => ({ id: settlementDocument.id, ...settlementDocument.data() }));
+      setSettlements(nextSettlements);
+      setSettlementsLoading(false);
+    }, (snapshotError) => {
+      console.error('[SplitIQ] Failed to load group settlements:', snapshotError);
+      setSettlementsError(snapshotError.code === 'permission-denied' ? 'You do not have access to this group’s settlements.' : 'We could not load settlement history.');
+      setSettlementsLoading(false);
+    });
+    return unsubscribe;
+  }, [group, groupId]);
+
+  const members = useMemo(() => group ? (group.members || []).map((uid, index) => ({ uid, email: group.memberEmails?.[index] || uid })) : [], [group]);
+  const currencies = useMemo(() => [...new Set([...expenses.map((expense) => expense.currency || 'SGD'), ...settlements.map((settlement) => settlement.currency || 'SGD')])], [expenses, settlements]);
   const totalByCurrency = expenses.reduce((totals, expense) => ({ ...totals, [expense.currency || 'SGD']: (totals[expense.currency || 'SGD'] || 0) + Number(expense.amountCents || 0) }), {});
-  const currencies = Object.keys(totalByCurrency);
-  const totalLabel = currencies.length > 1 ? 'Multiple' : formatMoney(totalByCurrency[currencies[0] || 'SGD'], currencies[0] || 'SGD');
+  const settlementData = useMemo(() => {
+    const currencyList = currencies.length ? currencies : ['SGD'];
+    try {
+      const sections = currencyList.map((currency) => {
+        const currencyExpenses = expenses.filter((expense) => (expense.currency || 'SGD') === currency);
+        const currencySettlements = settlements.filter((settlement) => (settlement.currency || 'SGD') === currency);
+        const balances = applySettlements(calculateBalances(currencyExpenses, group.members || []), currencySettlements);
+        const transactions = minimumTransactions(balances);
+        return { groupId, currency, balances, transactions, totalOutstandingCents: Object.values(balances).filter((balance) => balance > 0).reduce((total, balance) => total + balance, 0) };
+      });
+      return { sections, error: '' };
+    } catch (calculationError) {
+      console.error('[SplitIQ] Could not calculate settlements:', calculationError);
+      return { sections: [], error: 'We could not calculate the settlement plan because one of the stored amounts is invalid.' };
+    }
+  }, [currencies, expenses, group, groupId, settlements]);
+  const totalPayments = settlementData.sections.reduce((total, section) => total + section.transactions.length, 0);
   const showNotice = (message) => { setNotice(message); setTimeout(() => setNotice(''), 3500); };
 
   if (loading) return <div className="page-view"><div className="detail-loading"><div className="content-skeleton"></div><div className="content-skeleton"></div></div></div>;
   if (accessDenied) return <div className="page-view"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button><div className="empty-panel empty-panel--large"><span className="empty-panel__icon empty-panel__icon--lock">⌁</span><h2>Access denied</h2><p>You’re not a member of this group, so its private details are hidden.</p><button className="button button--secondary" type="button" onClick={() => navigate('/groups')}>Return to my groups</button></div></div>;
   if (error || !group) return <div className="page-view"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button><div className="inline-error" role="alert">{error || 'This group is not available.'}</div></div>;
 
-  return <div className="page-view"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button><div className="detail-header"><div className="detail-heading"><span className="detail-emoji" aria-hidden="true">{group.emoji || '◉'}</span><div><p className="page-kicker">GROUP WORKSPACE</p><h1>{group.name}</h1><p className="page-subtitle">{members.length} {members.length === 1 ? 'member' : 'members'} · Shared expenses</p></div></div><div className="page-header__actions"><button className="button button--secondary" type="button" onClick={() => setModalOpen(true)}>＋ Add expense</button><button className="button button--primary" type="button" onClick={() => showNotice('Settlement tools are coming in the next step.')}>Settle up</button></div></div>{notice && <div className="toast-message toast-message--info" role="status">{notice}</div>}<section className="detail-summary-grid"><article className="detail-summary-card"><small>Total spending</small><strong>{expensesLoading ? '—' : totalLabel}</strong><span>{currencies.length > 1 ? 'Across multiple currencies' : 'Across all expenses'}</span></article><article className="detail-summary-card"><small>Your balance</small><strong className="balance-neutral">$0.00</strong><span>Settlement calculations coming next</span></article></section><section className="details-content-grid"><div className="detail-panel"><div className="section-title-row"><div><p className="page-kicker">PEOPLE</p><h2>Members</h2></div><span className="member-count">{members.length}</span></div><ul className="member-list">{members.map((member, index) => <li key={member.uid}><span className={`user-avatar user-avatar--${index % 3}`}>{(member.email || '?').slice(0, 1).toUpperCase()}</span><span><strong>{member.uid === user.uid ? 'You' : member.email}</strong><small>{member.uid === user.uid ? 'Account owner' : 'Group member'}</small></span></li>)}</ul></div><div className="detail-panel expense-panel"><div className="section-title-row"><div><p className="page-kicker">LEDGER</p><h2>Expenses</h2></div><span className="expense-count">{expenses.length}</span></div>{expensesError && <div className="inline-error" role="alert">{expensesError}</div>}{expensesLoading ? <div className="expense-list-skeleton"><div className="content-skeleton"></div><div className="content-skeleton"></div></div> : expenses.length === 0 ? <div className="small-empty"><span>✦</span><h3>No expenses yet</h3><p>Add your first shared expense when you’re ready.</p><button className="text-link-button" type="button" onClick={() => setModalOpen(true)}>Add an expense →</button></div> : <div className="expense-list">{expenses.map((expense) => <ExpenseCard key={expense.id} expense={expense} members={members} />)}</div>}</div></section>{modalOpen && <AddExpenseModal group={group} user={user} onClose={() => setModalOpen(false)} onAdded={(description) => showNotice(`${description} was added successfully.`)} />}</div>;
+  const summaryCurrency = currencies[0] || 'SGD';
+  const summaryTotal = totalByCurrency[summaryCurrency] || 0;
+  return <div className="page-view"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button><div className="detail-header"><div className="detail-heading"><span className="detail-emoji" aria-hidden="true">{group.emoji || '◉'}</span><div><p className="page-kicker">GROUP WORKSPACE</p><h1>{group.name}</h1><p className="page-subtitle">{members.length} {members.length === 1 ? 'member' : 'members'} · Shared expenses</p></div></div><div className="page-header__actions"><button className="button button--secondary" type="button" onClick={() => setExpenseModalOpen(true)}>＋ Add expense</button><button className="button button--primary" type="button" onClick={() => setSettlementModalOpen(true)}>Settle up{totalPayments > 0 ? ` · ${totalPayments}` : ''}</button></div></div>{notice && <div className="toast-message toast-message--info" role="status">{notice}</div>}<section className="detail-summary-grid"><article className="detail-summary-card"><small>Total spending</small><strong>{expensesLoading ? '—' : currencies.length > 1 ? 'Multiple' : formatMoney(summaryTotal, summaryCurrency)}</strong><span>{currencies.length > 1 ? 'Across multiple currencies' : 'Across all expenses'}</span></article><article className="detail-summary-card"><small>Settlement status</small><strong className={totalPayments ? 'settlement-status--open' : 'balance-positive'}>{settlementsLoading ? '—' : totalPayments ? `${totalPayments} payment${totalPayments === 1 ? '' : 's'}` : 'All settled'}</strong><span>{settlementsLoading ? 'Calculating balances' : totalPayments ? 'Ready to clear' : 'No outstanding balances'}</span></article></section><section className="details-content-grid"><div className="detail-panel"><div className="section-title-row"><div><p className="page-kicker">PEOPLE</p><h2>Members</h2></div><span className="member-count">{members.length}</span></div><ul className="member-list">{members.map((member, index) => <li key={member.uid}><span className={`user-avatar user-avatar--${index % 3}`}>{(member.email || '?').slice(0, 1).toUpperCase()}</span><span><strong>{member.uid === user.uid ? 'You' : member.email}</strong><small>{member.uid === user.uid ? 'Account owner' : 'Group member'}</small></span></li>)}</ul></div><div className="detail-panel expense-panel"><div className="section-title-row"><div><p className="page-kicker">LEDGER</p><h2>Expenses</h2></div><span className="expense-count">{expenses.length}</span></div>{expensesError && <div className="inline-error" role="alert">{expensesError}</div>}{expensesLoading ? <div className="expense-list-skeleton"><div className="content-skeleton"></div><div className="content-skeleton"></div></div> : expenses.length === 0 ? <div className="small-empty"><span>✦</span><h3>No expenses yet</h3><p>Add your first shared expense when you’re ready.</p><button className="text-link-button" type="button" onClick={() => setExpenseModalOpen(true)}>Add an expense →</button></div> : <div className="expense-list">{expenses.map((expense) => <ExpenseCard key={expense.id} expense={expense} members={members} />)}</div>}</div></section>{expenseModalOpen && <AddExpenseModal group={group} user={user} onClose={() => setExpenseModalOpen(false)} onAdded={(description) => showNotice(`${description} was added successfully.`)} />}{settlementModalOpen && <SettleUpModal sections={settlementData.sections} members={members} user={user} loading={settlementsLoading || expensesLoading} error={settlementsError || settlementData.error} onClose={() => setSettlementModalOpen(false)} />}</div>;
 }
 
 export default GroupDetails;
