@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import '../expense.css';
 
@@ -90,7 +90,9 @@ function AddExpenseModal({ group, user, onClose, onAdded }) {
     const splits = splitType === 'equal' ? equalShares : participants.reduce((result, uid) => ({ ...result, [uid]: parseCents(customAmounts[uid] || '') }), {});
     setLoading(true);
     try {
-      await addDoc(collection(db, 'expenses'), {
+      const batch = writeBatch(db);
+      const expenseReference = doc(collection(db, 'expenses'));
+      batch.set(expenseReference, {
         groupId: group.id,
         description: description.trim(),
         amountCents,
@@ -104,10 +106,23 @@ function AddExpenseModal({ group, user, onClose, onAdded }) {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      batch.set(doc(collection(db, 'activities')), {
+        userId: user.uid,
+        groupId: group.id,
+        expenseId: expenseReference.id,
+        type: 'expense_created',
+        title: 'Expense added',
+        message: `${user.displayName || user.email || 'A group member'} added ${description.trim()} to ${group.name}.`,
+        createdAt: serverTimestamp(),
+      });
+      await batch.commit();
       onAdded(description.trim());
       onClose();
     } catch (saveError) {
-      setError(saveError.code === 'permission-denied' ? 'You must be a member of this group to add an expense.' : 'We could not save this expense. Check your connection and try again.');
+      console.error('[SplitIQ] Failed to save expense and activity event:', saveError);
+      if (saveError.code === 'permission-denied') setError('Firestore denied this expense. Make sure you are a member and the deployed rules allow expenses and activity events.');
+      else if (saveError.code === 'unavailable') setError('Firestore is temporarily unavailable. Check your connection and try again.');
+      else setError('We could not save this expense. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
