@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -28,6 +28,9 @@ function readableError(error) {
 
 function Login({ user, authLoading }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedRedirect = searchParams.get('redirect');
+  const redirectTarget = requestedRedirect && requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/dashboard';
   const [mode, setMode] = useState('signin');
   const [method, setMethod] = useState('email');
   const [displayName, setDisplayName] = useState('');
@@ -38,8 +41,8 @@ function Login({ user, authLoading }) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!authLoading && user) navigate('/dashboard', { replace: true });
-  }, [authLoading, navigate, user]);
+    if (!authLoading && user) navigate(redirectTarget, { replace: true });
+  }, [authLoading, navigate, redirectTarget, user]);
 
   const clearMessages = () => {
     setError('');
@@ -76,7 +79,7 @@ function Login({ user, authLoading }) {
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
-      navigate('/dashboard', { replace: true });
+      navigate(redirectTarget, { replace: true });
     } catch (authError) {
       setError(readableError(authError));
     } finally {
@@ -89,7 +92,7 @@ function Login({ user, authLoading }) {
     setLoading(true);
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
-      navigate('/dashboard', { replace: true });
+      navigate(redirectTarget, { replace: true });
     } catch (authError) {
       setError(readableError(authError));
     } finally {

@@ -10,6 +10,7 @@ import Groups from './pages/Groups';
 import GroupDetails from './pages/GroupDetails';
 import Activity from './pages/Activity';
 import Settings from './pages/Settings';
+import JoinGroup from './pages/JoinGroup';
 import AppLayout from './components/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -33,6 +34,7 @@ function App() {
           <Route path="/groups/:groupId" element={<GroupDetails />} />
           <Route path="/activity" element={<Activity />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/join/:inviteCode" element={<JoinGroup />} />
         </Route>
         <Route path="*" element={<FallbackRoute user={user} loading={authLoading} />} />
       </Routes>
