@@ -9,6 +9,7 @@ import InviteMembersModal from '../components/InviteMembersModal';
 import SettleUpModal from '../components/SettleUpModal';
 import UserAvatar from '../components/UserAvatar';
 import { db } from '../firebase/config';
+import useGroupExpenses from '../hooks/useGroupExpenses';
 import useMemberProfiles from '../hooks/useMemberProfiles';
 import { applySettlements, calculateBalances, minimumTransactions } from '../utils/settlement';
 import { calculateGroupBalances } from '../utils/expenseCalculations';
@@ -23,13 +24,10 @@ function GroupDetails() {
   const { groupId } = useParams();
   const navigate = useNavigate();
   const [group, setGroup] = useState(null);
-  const [expenses, setExpenses] = useState([]);
   const [settlements, setSettlements] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [expensesLoading, setExpensesLoading] = useState(true);
   const [settlementsLoading, setSettlementsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [expensesError, setExpensesError] = useState('');
   const [settlementsError, setSettlementsError] = useState('');
   const [accessDenied, setAccessDenied] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -94,28 +92,6 @@ function GroupDetails() {
 
   useEffect(() => {
     if (!group) {
-      setExpenses([]);
-      setExpensesLoading(false);
-      return undefined;
-    }
-    setExpensesLoading(true);
-    setExpensesError('');
-    const expensesQuery = query(collection(db, 'expenses'), where('groupId', '==', groupId));
-    const unsubscribe = onSnapshot(expensesQuery, (snapshot) => {
-      const nextExpenses = snapshot.docs.map((expenseDocument) => ({ id: expenseDocument.id, ...expenseDocument.data() }));
-      nextExpenses.sort((first, second) => (second.occurredAt?.toMillis?.() || 0) - (first.occurredAt?.toMillis?.() || 0));
-      setExpenses(nextExpenses);
-      setExpensesLoading(false);
-    }, (snapshotError) => {
-      console.error('[SplitIQ] Failed to load group expenses:', snapshotError);
-      setExpensesError(snapshotError.code === 'permission-denied' ? 'You do not have access to this group’s expenses.' : 'We could not load the expense list.');
-      setExpensesLoading(false);
-    });
-    return unsubscribe;
-  }, [group, groupId]);
-
-  useEffect(() => {
-    if (!group) {
       setSettlements([]);
       setSettlementsLoading(false);
       return undefined;
@@ -136,6 +112,7 @@ function GroupDetails() {
     return unsubscribe;
   }, [group, groupId]);
 
+  const { expenses, loading: expensesLoading, error: expensesError } = useGroupExpenses(groupId, Boolean(group));
   const memberIds = useMemo(() => group?.members || [], [group?.members]);
   const { profiles: memberProfiles, loading: memberProfilesLoading, error: memberProfilesError } = useMemberProfiles(memberIds);
   const members = useMemo(() => memberIds.map((uid) => ({

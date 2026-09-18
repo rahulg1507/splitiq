@@ -11,9 +11,10 @@ import {
   parsePercentageToBasisPoints,
   SUPPORTED_CURRENCIES,
 } from '../utils/expenseCalculations';
+import { EXPENSE_CATEGORIES, normalizeCategory } from '../utils/categories';
 import '../expense.css';
 
-const categories = ['Food', 'Transport', 'Shopping', 'Entertainment', 'Accommodation', 'Other'];
+const categories = EXPENSE_CATEGORIES.map(({ label }) => label);
 
 function todayString() {
   const today = new Date();
@@ -43,7 +44,7 @@ function AddExpenseModal({ group, user, profile, members: providedMembers, expen
   const [amount, setAmount] = useState(centsInputValue(expense?.amountCents));
   const [currency, setCurrency] = useState(expense?.currency || 'SGD');
   const [paidBy, setPaidBy] = useState(expense?.paidBy || user.uid);
-  const [category, setCategory] = useState(expense?.category || 'Other');
+  const [category, setCategory] = useState(normalizeCategory(expense?.category));
   const [occurredAt, setOccurredAt] = useState(dateInputValue(expense?.occurredAt));
   const [splitType, setSplitType] = useState(splitTypeForExpense(expense));
   const [participants, setParticipants] = useState(() => expense?.participants || (Object.keys(expense?.splits || {}).length ? Object.keys(expense.splits) : group.members.slice()));

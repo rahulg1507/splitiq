@@ -8,6 +8,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Groups from './pages/Groups';
 import GroupDetails from './pages/GroupDetails';
+import GroupAnalytics from './pages/GroupAnalytics';
 import Activity from './pages/Activity';
 import Settings from './pages/Settings';
 import JoinGroup from './pages/JoinGroup';
@@ -37,6 +38,7 @@ function App() {
         <Route element={<ProtectedRoute user={user} loading={authLoading}><AppLayout user={user} authLoading={authLoading} /></ProtectedRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/groups" element={<Groups />} />
+          <Route path="/groups/:groupId/analytics" element={<GroupAnalytics />} />
           <Route path="/groups/:groupId" element={<GroupDetails />} />
           <Route path="/activity" element={<Activity />} />
           <Route path="/settings" element={<Settings />} />
