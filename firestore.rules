@@ -173,12 +173,21 @@ service cloud.firestore {
       allow create: if signedIn()
         && requestedSettlementGroup().members.hasAny([request.auth.uid])
         && request.resource.data.createdBy == request.auth.uid
+        && (
+          request.resource.data.from == request.auth.uid
+          || request.resource.data.to == request.auth.uid
+          || requestedSettlementGroup().createdBy == request.auth.uid
+        )
         && request.resource.data.from in requestedSettlementGroup().members
         && request.resource.data.to in requestedSettlementGroup().members
         && request.resource.data.from != request.resource.data.to
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor == request.resource.data.amountCents
         && request.resource.data.amountCents is int
         && request.resource.data.amountCents > 0
-        && request.resource.data.currency is string;
+        && request.resource.data.currency in ['SGD', 'USD', 'EUR', 'GBP', 'INR']
+        && (request.resource.data.note == null
+          || (request.resource.data.note is string && request.resource.data.note.size() <= 120));
       allow update, delete: if false;
     }
   }

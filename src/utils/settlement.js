@@ -2,6 +2,10 @@ function assertIntegerCents(value, label) {
   if (!Number.isInteger(value)) throw new Error(`${label} must be an integer number of cents.`);
 }
 
+function settlementAmount(settlement) {
+  return Number(settlement.amountMinor ?? settlement.amountCents ?? 0);
+}
+
 export function calculateBalances(expenses = [], memberIds = []) {
   const balances = Object.fromEntries(memberIds.map((userId) => [userId, 0]));
   (expenses || []).forEach((expense) => {
@@ -23,8 +27,8 @@ export function calculateBalances(expenses = [], memberIds = []) {
 
 export function applySettlements(balances, settlements) {
   const adjustedBalances = { ...balances };
-  settlements.forEach((settlement) => {
-    const amountCents = Number(settlement.amountCents || 0);
+  (settlements || []).forEach((settlement) => {
+    const amountCents = settlementAmount(settlement);
     assertIntegerCents(amountCents, 'Settlement amount');
     if (amountCents <= 0 || settlement.from === settlement.to) return;
     if (adjustedBalances[settlement.from] === undefined) adjustedBalances[settlement.from] = 0;
@@ -36,7 +40,7 @@ export function applySettlements(balances, settlements) {
 }
 
 export function minimumTransactions(balanceMap) {
-  const users = Object.keys(balanceMap);
+  const users = Object.keys(balanceMap || {}).sort((firstUser, secondUser) => firstUser.localeCompare(secondUser));
   const initialBalances = users.map((userId) => {
     const balance = Number(balanceMap[userId] || 0);
     assertIntegerCents(balance, `Balance for ${userId}`);
@@ -78,6 +82,13 @@ export function minimumTransactions(balanceMap) {
 
   search(initialBalances, []);
   return bestTransactions || [];
+}
+
+export function calculateSettlementsByCurrency(balanceMaps) {
+  return Object.keys(balanceMaps || {}).sort().flatMap((currency) => minimumTransactions(balanceMaps[currency]).map((transaction) => ({
+    currency,
+    ...transaction,
+  })));
 }
 
 export function calculateMinimumTransactions(expenses, settlements = [], memberIds = []) {

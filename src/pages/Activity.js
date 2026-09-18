@@ -30,7 +30,7 @@ function Activity() {
     const actorName = profiles[item.userId]?.displayName || profile?.displayName || 'Group member';
     if (item.type === 'member_joined') return `${actorName} joined the group.`;
     if (item.type === 'expense_created') return `${actorName} added an expense.`;
-    if (item.type === 'settlement_created') return `${actorName} recorded a settlement.`;
+    if (item.type === 'settlement_created' || item.type === 'settlement_recorded') return `${actorName} recorded a settlement.`;
     return item.message || item.description || item.detail || item.groupName || 'A new update was recorded.';
   }
 

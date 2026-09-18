@@ -1,0 +1,21 @@
+.settlement-payment__avatar { background: linear-gradient(135deg, var(--indigo), var(--cyan)); color: #fff; }
+.settlement-payment__avatar--to { background: linear-gradient(135deg, var(--success), var(--cyan)); }
+.settlement-payment__permission { max-width: 150px; color: var(--text-secondary); font-size: 10px; line-height: 1.35; text-align: right; }
+.settlement-history { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.settlement-history .settlement-section__header { align-items: center; }
+.settlement-history .settlement-section__header > span { color: var(--text-secondary); font-size: 11px; }
+.settlement-history__list { display: grid; gap: 7px; }
+.settlement-history__item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); }
+.settlement-history__item > div { min-width: 0; }
+.settlement-history__item strong, .settlement-history__item small { display: block; }
+.settlement-history__item strong { color: var(--text-primary); font-size: 11px; }
+.settlement-history__item small { margin-top: 3px; color: var(--text-secondary); font-size: 10px; }
+.settlement-confirmation { margin-top: 18px; padding: 17px; border: 1px solid color-mix(in srgb, var(--indigo) 45%, var(--border)); border-radius: 11px; background: color-mix(in srgb, var(--indigo) 7%, var(--surface)); }
+.settlement-confirmation .page-kicker { margin-bottom: 7px; }
+.settlement-confirmation h3 { margin: 0; color: var(--text-primary); font-size: 16px; }
+.settlement-confirmation > strong { display: block; margin-top: 8px; color: var(--indigo); font-size: 24px; }
+.settlement-confirmation > p { margin: 8px 0 14px; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.settlement-confirmation label { display: block; margin-bottom: 6px; color: var(--text-primary); font-size: 11px; font-weight: 700; }
+.settlement-confirmation input { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: 12px; }
+.settlement-confirmation input:focus { border-color: var(--indigo); outline: 3px solid color-mix(in srgb, var(--indigo) 22%, transparent); }
+.settlement-confirmation .modal-actions { margin-top: 16px; padding-top: 14px; }

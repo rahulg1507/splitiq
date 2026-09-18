@@ -1,4 +1,4 @@
-import { applySettlements, calculateBalances, minimumTransactions } from './settlement';
+import { applySettlements, calculateBalances, calculateSettlementsByCurrency, minimumTransactions } from './settlement';
 
 function settledBalances(balances, transactions) {
   const result = { ...balances };
@@ -62,4 +62,33 @@ test('preserves the total and clears every resulting balance', () => {
   const transactions = minimumTransactions(balances);
   expect(transactions.reduce((total, transaction) => total + transaction.amountCents, 0)).toBe(750);
   expect(settledBalances(balances, transactions)).toEqual({ a: 0, b: 0, c: 0 });
+});
+
+test('matches the expected simplified payments and keeps ordering deterministic', () => {
+  expect(minimumTransactions({ rahul: 4500, aayan: -1500, john: -3000 })).toEqual([
+    { from: 'aayan', to: 'rahul', amountCents: 1500 },
+    { from: 'john', to: 'rahul', amountCents: 3000 },
+  ]);
+  expect(minimumTransactions({ john: -3000, rahul: 4500, aayan: -1500 })).toEqual([
+    { from: 'aayan', to: 'rahul', amountCents: 1500 },
+    { from: 'john', to: 'rahul', amountCents: 3000 },
+  ]);
+});
+
+test('separates currencies and never creates cross-currency transfers', () => {
+  expect(calculateSettlementsByCurrency({ SGD: { a: 1000, b: -1000 }, USD: { a: -500, b: 500 } })).toEqual([
+    { currency: 'SGD', from: 'b', to: 'a', amountCents: 1000 },
+    { currency: 'USD', from: 'a', to: 'b', amountCents: 500 },
+  ]);
+});
+
+test('adjusts balances after partial and full recorded payments', () => {
+  const balances = { a: 3000, b: -3000 };
+  expect(applySettlements(balances, [{ from: 'b', to: 'a', amountMinor: 1000 }])).toEqual({ a: 2000, b: -2000 });
+  expect(applySettlements(balances, [{ from: 'b', to: 'a', amountMinor: 3000 }])).toEqual({ a: 0, b: 0 });
+  expect(minimumTransactions(applySettlements(balances, [{ from: 'b', to: 'a', amountMinor: 3000 }]))).toEqual([]);
+});
+
+test('rejects unbalanced input instead of producing incorrect payments', () => {
+  expect(() => minimumTransactions({ a: 1000, b: -900 })).toThrow('Balances must add up to zero.');
 });
