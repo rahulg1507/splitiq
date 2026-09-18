@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import UserAvatar from './UserAvatar';
+import {
+  calculateEqualSplit,
+  calculateExactSplit,
+  calculatePercentageSplit,
+  formatMoney,
+  parseAmountToCents,
+  parsePercentageToBasisPoints,
+  SUPPORTED_CURRENCIES,
+} from '../utils/expenseCalculations';
 import '../expense.css';
 
 const categories = ['Food', 'Transport', 'Shopping', 'Entertainment', 'Accommodation', 'Other'];
-const currencies = ['SGD', 'USD', 'EUR', 'GBP', 'AUD', 'JPY'];
 
 function todayString() {
   const today = new Date();
@@ -12,28 +21,34 @@ function todayString() {
   return new Date(today.getTime() - offset * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function parseCents(value) {
-  const trimmed = value.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return 0;
-  const [whole, fraction = ''] = trimmed.split('.');
-  return Number(whole) * 100 + Number((fraction + '00').slice(0, 2));
+function dateInputValue(timestamp) {
+  if (!timestamp?.toDate) return todayString();
+  const date = timestamp.toDate();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function formatCents(cents, currency) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2 }).format(cents / 100);
+function centsInputValue(cents) {
+  return Number.isInteger(Number(cents)) ? (Number(cents) / 100).toFixed(2) : '';
 }
 
-function AddExpenseModal({ group, user, members: providedMembers, onClose, onAdded }) {
-  const members = useMemo(() => providedMembers || group.members.map((uid, index) => ({ uid, email: group.memberEmails?.[index] || '', displayName: 'Group member' })), [group, providedMembers]);
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState('SGD');
-  const [paidBy, setPaidBy] = useState(user.uid);
-  const [category, setCategory] = useState('Food');
-  const [occurredAt, setOccurredAt] = useState(todayString());
-  const [splitType, setSplitType] = useState('equal');
-  const [participants, setParticipants] = useState(() => group.members.slice());
-  const [customAmounts, setCustomAmounts] = useState({});
+function splitTypeForExpense(expense) {
+  return expense?.splitType === 'custom' ? 'exact' : expense?.splitType || 'equal';
+}
+
+function AddExpenseModal({ group, user, profile, members: providedMembers, expense, onClose, onSaved }) {
+  const members = useMemo(() => providedMembers || group.members.map((uid) => ({ uid, displayName: 'Group member' })), [group.members, providedMembers]);
+  const isEditing = Boolean(expense?.id);
+  const [description, setDescription] = useState(expense?.description || '');
+  const [amount, setAmount] = useState(centsInputValue(expense?.amountCents));
+  const [currency, setCurrency] = useState(expense?.currency || 'SGD');
+  const [paidBy, setPaidBy] = useState(expense?.paidBy || user.uid);
+  const [category, setCategory] = useState(expense?.category || 'Other');
+  const [occurredAt, setOccurredAt] = useState(dateInputValue(expense?.occurredAt));
+  const [splitType, setSplitType] = useState(splitTypeForExpense(expense));
+  const [participants, setParticipants] = useState(() => expense?.participants || (Object.keys(expense?.splits || {}).length ? Object.keys(expense.splits) : group.members.slice()));
+  const [exactAmounts, setExactAmounts] = useState(() => Object.fromEntries(Object.entries(expense?.splits || {}).map(([uid, cents]) => [uid, centsInputValue(cents)])));
+  const [percentages, setPercentages] = useState(() => Object.fromEntries(Object.entries(expense?.percentages || {}).map(([uid, basisPoints]) => [uid, (Number(basisPoints) / 100).toFixed(2)])));
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -45,90 +60,119 @@ function AddExpenseModal({ group, user, members: providedMembers, onClose, onAdd
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [loading, onClose]);
 
-  const amountCents = parseCents(amount);
+  const amountCents = parseAmountToCents(amount);
+  const selectedMembers = members.filter((member) => participants.includes(member.uid));
   const equalShares = useMemo(() => {
-    if (!amountCents || participants.length === 0) return {};
-    const base = Math.floor(amountCents / participants.length);
-    const remainder = amountCents % participants.length;
-    return participants.reduce((shares, uid, index) => ({ ...shares, [uid]: base + (index < remainder ? 1 : 0) }), {});
+    if (!Number.isInteger(amountCents) || amountCents <= 0 || !participants.length) return {};
+    return calculateEqualSplit(amountCents, participants);
   }, [amountCents, participants]);
-  const customTotalCents = participants.reduce((total, uid) => total + parseCents(customAmounts[uid] || ''), 0);
+  const exactCents = Object.fromEntries(participants.map((uid) => [uid, parseAmountToCents(exactAmounts[uid] || '') ?? 0]));
+  const percentageBasisPoints = Object.fromEntries(participants.map((uid) => [uid, parsePercentageToBasisPoints(percentages[uid] || '') ?? 0]));
+  const exactTotalCents = Object.values(exactCents).reduce((total, value) => total + value, 0);
+  const percentageTotalBasisPoints = Object.values(percentageBasisPoints).reduce((total, value) => total + value, 0);
+  const previewShares = useMemo(() => {
+    try {
+      if (!Number.isInteger(amountCents) || amountCents <= 0 || !participants.length) return {};
+      if (splitType === 'equal') return equalShares;
+      if (splitType === 'exact') return calculateExactSplit(amountCents, exactCents);
+      return calculatePercentageSplit(amountCents, percentageBasisPoints);
+    } catch (calculationError) {
+      return {};
+    }
+  }, [amountCents, exactCents, equalShares, participants.length, percentageBasisPoints, splitType]);
+
+  const resetSplitValues = (nextType) => {
+    setSplitType(nextType);
+    setError('');
+  };
 
   const toggleParticipant = (uid) => {
     setParticipants((current) => current.includes(uid) ? current.filter((memberUid) => memberUid !== uid) : [...current, uid]);
     setError('');
   };
 
-  const updateCustomAmount = (uid, value) => {
-    if (/^\d*(\.\d{0,2})?$/.test(value)) setCustomAmounts((current) => ({ ...current, [uid]: value }));
+  const updateExactAmount = (uid, value) => {
+    if (/^\d*(\.\d{0,2})?$/.test(value)) setExactAmounts((current) => ({ ...current, [uid]: value }));
+  };
+
+  const updatePercentage = (uid, value) => {
+    if (/^\d*(\.\d{0,2})?$/.test(value)) setPercentages((current) => ({ ...current, [uid]: value }));
+  };
+
+  const validateForm = () => {
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) return 'Add a description for this expense.';
+    if (trimmedDescription.length > 80) return 'Descriptions must be 80 characters or fewer.';
+    if (!Number.isInteger(amountCents) || amountCents <= 0) return 'Enter a positive amount with no more than two decimal places.';
+    if (!SUPPORTED_CURRENCIES.includes(currency)) return 'Choose a supported currency.';
+    if (!participants.length) return 'Select at least one participant.';
+    if (!members.some((member) => member.uid === paidBy)) return 'Choose a valid group member who paid.';
+    if (!group.members.includes(user.uid)) return 'Only group members can add expenses.';
+    if (splitType === 'exact' && exactTotalCents !== amountCents) return `Exact amounts must add up to ${formatMoney(amountCents, currency)}. Remaining: ${formatMoney(amountCents - exactTotalCents, currency)}.`;
+    if (splitType === 'percentage' && percentageTotalBasisPoints !== 10000) return `Percentages must add up to exactly 100%. Total: ${(percentageTotalBasisPoints / 100).toFixed(2)}%.`;
+    if (!Object.keys(previewShares).length) return 'Complete the split values before saving.';
+    return '';
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
-    if (!description.trim()) {
-      setError('Add a description for this expense.');
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (!amountCents) {
-      setError('Enter an amount greater than zero, with up to two decimal places.');
-      return;
-    }
-    if (participants.length === 0) {
-      setError('Select at least one participant.');
-      return;
-    }
-    if (!members.some((member) => member.uid === paidBy)) {
-      setError('Choose a valid group member who paid.');
-      return;
-    }
-    if (splitType === 'custom' && customTotalCents !== amountCents) {
-      setError(`Custom amounts must add up to ${formatCents(amountCents, currency)}. Currently they add up to ${formatCents(customTotalCents, currency)}.`);
-      return;
-    }
-
-    const splits = splitType === 'equal' ? equalShares : participants.reduce((result, uid) => ({ ...result, [uid]: parseCents(customAmounts[uid] || '') }), {});
     setLoading(true);
     try {
-      const batch = writeBatch(db);
-      const expenseReference = doc(collection(db, 'expenses'));
-      batch.set(expenseReference, {
+      const expenseRef = expense?.id ? doc(db, 'expenses', expense.id) : doc(collection(db, 'expenses'));
+      const actorName = profile?.displayName || user.displayName || 'A group member';
+      const expenseData = {
         groupId: group.id,
         description: description.trim(),
         amountCents,
         currency,
         paidBy,
+        participants,
         splitType,
-        splits,
+        splits: previewShares,
         category,
         occurredAt: Timestamp.fromDate(new Date(`${occurredAt}T12:00:00`)),
-        createdBy: user.uid,
-        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-      batch.set(doc(collection(db, 'activities')), {
+      };
+      if (!isEditing) {
+        expenseData.createdBy = user.uid;
+        expenseData.createdAt = serverTimestamp();
+      }
+      if (splitType === 'percentage') expenseData.percentages = percentageBasisPoints;
+      const activityRef = doc(collection(db, 'activities'));
+      const action = isEditing ? 'updated' : 'added';
+      const batch = writeBatch(db);
+      if (isEditing) batch.update(expenseRef, expenseData);
+      else batch.set(expenseRef, expenseData);
+      batch.set(activityRef, {
         userId: user.uid,
         groupId: group.id,
-        expenseId: expenseReference.id,
-        type: 'expense_created',
-        title: 'Expense added',
-        message: `${user.displayName || 'A group member'} added ${description.trim()} to ${group.name}.`,
+        expenseId: expenseRef.id,
+        type: isEditing ? 'expense_updated' : 'expense_created',
+        eventType: isEditing ? 'expense_updated' : 'expense_created',
+        title: isEditing ? 'Expense updated' : 'Expense added',
+        message: `${actorName} ${action} ${description.trim()} — ${formatMoney(amountCents, currency)}.`,
         createdAt: serverTimestamp(),
       });
       await batch.commit();
-      onAdded(description.trim());
+      onSaved({ action, description: description.trim() });
       onClose();
     } catch (saveError) {
       console.error('[SplitIQ] Failed to save expense and activity event:', saveError);
-      if (saveError.code === 'permission-denied') setError('Firestore denied this expense. Make sure you are a member and the deployed rules allow expenses and activity events.');
+      if (saveError.code === 'permission-denied') setError('Firestore denied this expense. Confirm that you are a group member and that the expense values match the secure rules.');
       else if (saveError.code === 'unavailable') setError('Firestore is temporarily unavailable. Check your connection and try again.');
-      else setError('We could not save this expense. Check your connection and try again.');
+      else setError(`${saveError.code ? `${saveError.code}: ` : ''}We could not save this expense. Check your connection and try again.`);
     } finally {
       setLoading(false);
     }
   };
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !loading) onClose(); }}><section className="create-modal expense-modal" role="dialog" aria-modal="true" aria-labelledby="add-expense-title"><div className="modal-heading"><div><p className="eyebrow eyebrow--dark">NEW EXPENSE</p><h2 id="add-expense-title">Add an expense</h2><p>Keep the group ledger clear and current.</p></div><button className="modal-close" type="button" aria-label="Close add expense dialog" onClick={onClose} disabled={loading}>×</button></div><form onSubmit={handleSubmit}><div className="expense-form-grid"><div className="field expense-field--wide"><label htmlFor="expense-description">Description</label><input id="expense-description" type="text" autoFocus value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Dinner at Lau Pa Sat" /></div><div className="field"><label htmlFor="expense-amount">Amount</label><input id="expense-amount" type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" /></div><div className="field"><label htmlFor="expense-currency">Currency</label><select id="expense-currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>{currencies.map((option) => <option key={option} value={option}>{option}</option>)}</select></div><div className="field"><label htmlFor="expense-paid-by">Paid by</label><select id="expense-paid-by" value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>{members.map((member) => <option key={member.uid} value={member.uid}>{member.displayName || 'Group member'}{member.uid === user.uid ? ' (you)' : ''}</option>)}</select></div><div className="field"><label htmlFor="expense-category">Category</label><select id="expense-category" value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((option) => <option key={option} value={option}>{option}</option>)}</select></div><div className="field"><label htmlFor="expense-date">Date</label><input id="expense-date" type="date" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} /></div></div><fieldset className="participant-field"><legend>Who participated?</legend><div className="participant-grid">{members.map((member) => <label className="participant-option" key={member.uid}><input type="checkbox" checked={participants.includes(member.uid)} onChange={() => toggleParticipant(member.uid)} /><span className="checkmark">✓</span><span>{member.displayName || 'Group member'}{member.uid === user.uid ? ' · You' : ''}</span></label>)}</div></fieldset><fieldset className="split-field"><legend>Split method</legend><div className="split-toggle"><label className={splitType === 'equal' ? 'is-selected' : ''}><input type="radio" name="split-type" value="equal" checked={splitType === 'equal'} onChange={() => setSplitType('equal')} />Equal split</label><label className={splitType === 'custom' ? 'is-selected' : ''}><input type="radio" name="split-type" value="custom" checked={splitType === 'custom'} onChange={() => setSplitType('custom')} />Custom amounts</label></div><div className="share-list">{members.map((member) => { const selected = participants.includes(member.uid); const share = splitType === 'equal' ? equalShares[member.uid] || 0 : parseCents(customAmounts[member.uid] || ''); return <div className={`share-row ${selected ? '' : 'share-row--muted'}`} key={member.uid}><span className="share-person"><span className="mini-avatar">{(member.displayName || 'Group member').slice(0, 1).toUpperCase()}</span>{member.displayName || 'Group member'}{member.uid === user.uid ? ' · You' : ''}</span>{splitType === 'custom' ? <div className="share-input"><span>{currency}</span><input aria-label={`Custom share for ${member.displayName || 'group member'}`} type="text" inputMode="decimal" value={customAmounts[member.uid] || ''} onChange={(event) => updateCustomAmount(member.uid, event.target.value)} placeholder="0.00" disabled={!selected} /></div> : <strong>{selected ? formatCents(share, currency) : 'Not participating'}</strong>}</div>; })}</div>{splitType === 'custom' && <p className={`split-total ${customTotalCents === amountCents && amountCents > 0 ? 'split-total--valid' : ''}`}>Total assigned: <strong>{formatCents(customTotalCents, currency)}</strong> of {formatCents(amountCents, currency)}</p>}</fieldset>{error && <div className="auth-message auth-message--error" role="alert">{error}</div>}<div className="modal-actions"><button className="button button--ghost" type="button" onClick={onClose} disabled={loading}>Cancel</button><button className="button button--primary" type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save expense'}<span aria-hidden="true">→</span></button></div></form></section></div>;
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !loading) onClose(); }}><section className="create-modal expense-modal" role="dialog" aria-modal="true" aria-labelledby="add-expense-title"><div className="modal-heading"><div><p className="eyebrow eyebrow--dark">{isEditing ? 'EDIT EXPENSE' : 'NEW EXPENSE'}</p><h2 id="add-expense-title">{isEditing ? 'Edit expense' : 'Add an expense'}</h2><p>Keep the group ledger clear and current.</p></div><button className="modal-close" type="button" aria-label="Close expense dialog" onClick={onClose} disabled={loading}>×</button></div><form onSubmit={handleSubmit} noValidate><div className="expense-form-grid"><div className="field expense-field--wide"><label htmlFor="expense-description">Description</label><input id="expense-description" type="text" autoFocus maxLength="80" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Dinner at Lau Pa Sat" /></div><div className="field"><label htmlFor="expense-amount">Amount</label><input id="expense-amount" type="text" inputMode="decimal" value={amount} onChange={(event) => { if (/^\d*(\.\d{0,2})?$/.test(event.target.value)) setAmount(event.target.value); }} placeholder="0.00" /></div><div className="field"><label htmlFor="expense-currency">Currency</label><select id="expense-currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>{SUPPORTED_CURRENCIES.map((option) => <option key={option} value={option}>{option}</option>)}</select></div><div className="field"><label htmlFor="expense-paid-by">Paid by</label><select id="expense-paid-by" value={paidBy} onChange={(event) => setPaidBy(event.target.value)}>{members.map((member) => <option key={member.uid} value={member.uid}>{member.displayName || 'Group member'}{member.uid === user.uid ? ' (You)' : ''}</option>)}</select></div><div className="field"><label htmlFor="expense-category">Category</label><select id="expense-category" value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((option) => <option key={option} value={option}>{option}</option>)}</select></div><div className="field"><label htmlFor="expense-date">Date</label><input id="expense-date" type="date" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} /></div></div><fieldset className="participant-field"><legend>Split between</legend><div className="participant-grid">{members.map((member) => <label className="participant-option" key={member.uid}><input type="checkbox" checked={participants.includes(member.uid)} onChange={() => toggleParticipant(member.uid)} /><span className="checkmark">✓</span><UserAvatar profile={member} className="participant-avatar" alt="" /><span>{member.displayName || 'Group member'}{member.uid === user.uid ? ' · You' : ''}</span></label>)}</div></fieldset><fieldset className="split-field"><legend>Split method</legend><div className="split-toggle split-toggle--three"><label className={splitType === 'equal' ? 'is-selected' : ''}><input type="radio" name="split-type" value="equal" checked={splitType === 'equal'} onChange={() => resetSplitValues('equal')} />Equal</label><label className={splitType === 'exact' ? 'is-selected' : ''}><input type="radio" name="split-type" value="exact" checked={splitType === 'exact'} onChange={() => resetSplitValues('exact')} />Exact amounts</label><label className={splitType === 'percentage' ? 'is-selected' : ''}><input type="radio" name="split-type" value="percentage" checked={splitType === 'percentage'} onChange={() => resetSplitValues('percentage')} />Percentage</label></div><div className="share-list">{selectedMembers.map((member) => { const share = previewShares[member.uid] || 0; return <div className="share-row" key={member.uid}><span className="share-person"><UserAvatar profile={member} className="participant-avatar" alt="" /><span>{member.displayName || 'Group member'}{member.uid === user.uid ? ' · You' : ''}</span></span>{splitType === 'exact' ? <div className="share-input"><span>{currency}</span><input aria-label={`Exact amount for ${member.displayName || 'group member'}`} type="text" inputMode="decimal" value={exactAmounts[member.uid] || ''} onChange={(event) => updateExactAmount(member.uid, event.target.value)} placeholder="0.00" /></div> : splitType === 'percentage' ? <div className="share-input"><input aria-label={`Percentage for ${member.displayName || 'group member'}`} type="text" inputMode="decimal" value={percentages[member.uid] || ''} onChange={(event) => updatePercentage(member.uid, event.target.value)} placeholder="0" /><span>%</span></div> : <strong>{formatMoney(share, currency)}</strong>}</div>; })}</div>{splitType === 'exact' && <p className={`split-total ${exactTotalCents === amountCents && amountCents > 0 ? 'split-total--valid' : ''}`}>Remaining: <strong>{formatMoney((amountCents || 0) - exactTotalCents, currency)}</strong></p>}{splitType === 'percentage' && <p className={`split-total ${percentageTotalBasisPoints === 10000 ? 'split-total--valid' : ''}`}>Total: <strong>{(percentageTotalBasisPoints / 100).toFixed(2)}%</strong></p>}<div className="split-preview"><div><p className="page-kicker">SPLIT PREVIEW</p><strong>Paid by {members.find((member) => member.uid === paidBy)?.displayName || 'Group member'}</strong></div>{selectedMembers.map((member) => <div className="split-preview__item" key={member.uid}><UserAvatar profile={member} className="participant-avatar" alt="" /><span>{member.displayName || 'Group member'}</span><strong>{formatMoney(previewShares[member.uid] || 0, currency)}</strong></div>)}</div></fieldset>{error && <div className="auth-message auth-message--error" role="alert">{error}</div>}<div className="modal-actions"><button className="button button--ghost" type="button" onClick={onClose} disabled={loading}>Cancel</button><button className="button button--primary" type="submit" disabled={loading}>{loading ? 'Saving…' : isEditing ? 'Save changes' : 'Save expense'}<span aria-hidden="true">→</span></button></div></form></section></div>;
 }
 
 export default AddExpenseModal;

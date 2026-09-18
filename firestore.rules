@@ -92,17 +92,45 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data;
       }
 
+      function validExpense(data, group) {
+        return data.groupId is string
+          && data.description is string
+          && data.description.size() > 0
+          && data.description.size() <= 80
+          && data.amountCents is int
+          && data.amountCents > 0
+          && data.currency in ['SGD', 'USD', 'EUR', 'GBP', 'INR']
+          && data.paidBy is string
+          && data.paidBy in group.members
+          && data.participants is list
+          && data.participants.size() > 0
+          && group.members.hasAll(data.participants)
+          && data.participants.hasOnly(group.members)
+          && data.splits is map
+          && data.splits.keys().size() == data.participants.size()
+          && data.splits.keys().hasOnly(data.participants)
+          && data.participants.hasOnly(data.splits.keys())
+          && data.splitType in ['equal', 'exact', 'percentage']
+          && data.createdBy is string;
+      }
+
+      function canManageExpense(expenseData) {
+        return signedIn()
+          && (expenseData.createdBy == request.auth.uid
+            || get(/databases/$(database)/documents/groups/$(expenseData.groupId)).data.createdBy == request.auth.uid);
+      }
+
       allow read: if signedIn() && expenseGroup().members.hasAny([request.auth.uid]);
       allow create: if signedIn()
+        && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
         && requestedExpenseGroup().members.hasAny([request.auth.uid])
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.paidBy in requestedExpenseGroup().members
-        && request.resource.data.splits.keys().hasOnly(requestedExpenseGroup().members)
-        && request.resource.data.splits.keys().size() > 0
-        && request.resource.data.amountCents is int
-        && request.resource.data.amountCents > 0;
-      allow update: if false;
-      allow delete: if signedIn() && expenseGroup().members.hasAny([request.auth.uid]);
+        && validExpense(request.resource.data, requestedExpenseGroup());
+      allow update: if canManageExpense(resource.data)
+        && request.resource.data.groupId == resource.data.groupId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && validExpense(request.resource.data, requestedExpenseGroup());
+      allow delete: if canManageExpense(resource.data);
     }
 
     match /activities/{activityId} {

@@ -2,9 +2,9 @@ function assertIntegerCents(value, label) {
   if (!Number.isInteger(value)) throw new Error(`${label} must be an integer number of cents.`);
 }
 
-export function calculateBalances(expenses, memberIds = []) {
+export function calculateBalances(expenses = [], memberIds = []) {
   const balances = Object.fromEntries(memberIds.map((userId) => [userId, 0]));
-  expenses.forEach((expense) => {
+  (expenses || []).forEach((expense) => {
     const amountCents = Number(expense.amountCents || 0);
     assertIntegerCents(amountCents, 'Expense amount');
     if (amountCents < 0) throw new Error('Expense amount cannot be negative.');
