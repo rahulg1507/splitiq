@@ -34,11 +34,21 @@ function useUserGroups(user, authLoading) {
 
     setLoading(true);
     setError('');
+    if (process.env.NODE_ENV !== 'production') {
+      console.debug('[SplitIQ] Groups query authorization diagnostics', { uid: userUid });
+    }
     try {
       const groupsQuery = query(collection(db, 'groups'), where('members', 'array-contains', userUid));
       unsubscribe = onSnapshot(groupsQuery, (snapshot) => {
         if (!isActive) return;
-        setGroups(snapshot.docs.map((groupDocument) => ({ id: groupDocument.id, ...groupDocument.data() })));
+        const nextGroups = snapshot.docs.map((groupDocument) => ({ id: groupDocument.id, ...groupDocument.data() }));
+        if (process.env.NODE_ENV !== 'production') {
+          console.debug('[SplitIQ] Groups snapshot diagnostics', {
+            uid: userUid,
+            groups: nextGroups.map((group) => ({ groupId: group.id, members: group.members || [] })),
+          });
+        }
+        setGroups(nextGroups);
         setLoading(false);
       }, (snapshotError) => {
         console.error('[SplitIQ] Failed to load groups from Firestore:', snapshotError);

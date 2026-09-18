@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { auth, db } from '../firebase/config';
 
 const emojiOptions = ['✈️', '🏠', '🍽️', '🎉', '🏖️', '💼', '🎒', '⚽'];
 
@@ -26,15 +26,29 @@ function CreateGroupModal({ user, onClose, onCreated }) {
       return;
     }
 
+    const currentUser = auth.currentUser;
+    if (!currentUser?.uid || currentUser.uid !== user?.uid) {
+      setError('Your sign-in session is still loading. Wait a moment and try again.');
+      return;
+    }
+
+    if (process.env.NODE_ENV !== 'production') {
+      console.debug('[SplitIQ] Group creation authorization diagnostics', {
+        uid: currentUser.uid,
+        email: currentUser.email || null,
+        members: [currentUser.uid],
+      });
+    }
+
     setLoading(true);
     setError('');
     try {
       await addDoc(collection(db, 'groups'), {
         name: trimmedName,
         emoji,
-        members: [user.uid],
-        memberEmails: [user.email || ''],
-        createdBy: user.uid,
+        members: [currentUser.uid],
+        memberEmails: [currentUser.email || ''],
+        createdBy: currentUser.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -42,10 +56,10 @@ function CreateGroupModal({ user, onClose, onCreated }) {
       onClose();
     } catch (creationError) {
       console.error('[SplitIQ] Failed to create group in Firestore:', creationError);
-      if (creationError?.code === 'permission-denied') setError('Firestore denied this group creation. Make sure you are signed in and the deployed rules allow authenticated users to create groups.');
+      if (creationError?.code === 'permission-denied') setError('Firestore denied this group creation (permission-denied). Confirm the deployed rules use your authenticated UID and that the creator UID is in members.');
       else if (creationError?.code === 'unavailable') setError('Firestore is temporarily unavailable. Check your connection and try again.');
       else if (creationError?.code === 'failed-precondition') setError('Firestore is not ready for this write. Check the browser console for details.');
-      else setError(`We could not create that group${creationError?.message ? `: ${creationError.message}` : '. Check your connection and try again.'}`);
+      else setError(`We could not create that group${creationError?.code ? ` (${creationError.code})` : ''}${creationError?.message ? `: ${creationError.message}` : '. Check your connection and try again.'}`);
     } finally {
       setLoading(false);
     }

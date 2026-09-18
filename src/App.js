@@ -19,6 +19,12 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => onAuthStateChanged(auth, (currentUser) => {
+    if (process.env.NODE_ENV !== 'production') {
+      console.debug('[SplitIQ] Auth state diagnostics', {
+        uid: currentUser?.uid || null,
+        email: currentUser?.email || null,
+      });
+    }
     setUser(currentUser);
     setAuthLoading(false);
   }), []);
