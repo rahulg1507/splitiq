@@ -83,6 +83,62 @@ service cloud.firestore {
 
     }
 
+    match /groups/{groupId}/recurringExpenses/{recurringId} {
+      function recurringGroup() {
+        return get(/databases/$(database)/documents/groups/$(groupId)).data;
+      }
+
+      function validRecurringExpense(data) {
+        return data.keys().hasOnly(['groupId', 'description', 'amountMinor', 'currency', 'category', 'paidBy', 'participants', 'splitType', 'splits', 'percentages', 'frequency', 'startDate', 'nextOccurrenceDate', 'endType', 'endDate', 'active', 'stopped', 'createdBy', 'createdAt', 'updatedAt'])
+          && data.groupId == groupId
+          && data.description is string
+          && data.description.size() > 0
+          && data.description.size() <= 80
+          && data.amountMinor is int
+          && data.amountMinor > 0
+          && data.currency in ['SGD', 'USD', 'EUR', 'GBP', 'INR']
+          && data.category is string
+          && data.paidBy is string
+          && data.paidBy in recurringGroup().members
+          && data.participants is list
+          && data.participants.size() > 0
+          && recurringGroup().members.hasAll(data.participants)
+          && data.splits is map
+          && data.splits.keys().size() == data.participants.size()
+          && data.splits.keys().hasOnly(data.participants)
+          && data.splitType in ['equal', 'exact', 'percentage']
+          && data.frequency in ['weekly', 'monthly', 'yearly']
+          && data.startDate is string
+          && (data.nextOccurrenceDate == null || data.nextOccurrenceDate is string)
+          && data.endType in ['never', 'on_date']
+          && (data.endDate == null || data.endDate is string)
+          && data.active is bool
+          && data.stopped is bool
+          && data.createdBy is string;
+      }
+
+      allow read: if signedIn() && recurringGroup().members.hasAny([request.auth.uid]);
+      allow create: if signedIn()
+        && recurringGroup().members.hasAny([request.auth.uid])
+        && request.resource.data.createdBy == request.auth.uid
+        && validRecurringExpense(request.resource.data);
+      allow update: if signedIn()
+        && validRecurringExpense(request.resource.data)
+        && (
+          (
+            (resource.data.createdBy == request.auth.uid || recurringGroup().createdBy == request.auth.uid)
+            && request.resource.data.groupId == resource.data.groupId
+            && request.resource.data.createdBy == resource.data.createdBy
+            && request.resource.data.createdAt == resource.data.createdAt
+          )
+          || (
+            recurringGroup().members.hasAny([request.auth.uid])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextOccurrenceDate', 'active', 'updatedAt'])
+          )
+        );
+      allow delete: if signedIn() && (resource.data.createdBy == request.auth.uid || recurringGroup().createdBy == request.auth.uid);
+    }
+
     match /expenses/{expenseId} {
       function expenseGroup() {
         return get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data;
@@ -120,7 +176,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/groups/$(expenseData.groupId)).data.createdBy == request.auth.uid);
       }
 
-      allow read: if signedIn() && expenseGroup().members.hasAny([request.auth.uid]);
+      allow read: if signedIn() && (resource == null || expenseGroup().members.hasAny([request.auth.uid]));
       allow create: if signedIn()
         && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
         && requestedExpenseGroup().members.hasAny([request.auth.uid])

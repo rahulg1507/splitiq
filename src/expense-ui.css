@@ -45,6 +45,7 @@
 .delete-confirmation > p { margin: 6px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .button--danger { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
 .button--danger:hover { background: color-mix(in srgb, var(--danger) 20%, var(--surface)); }
+.expense-recurring-label { color: var(--indigo); font-weight: 750; }
 
 @media (max-width: 560px) {
   .split-toggle--three { grid-template-columns: 1fr; }
