@@ -39,6 +39,19 @@ export function applySettlements(balances, settlements) {
   return adjustedBalances;
 }
 
+export function calculateBalancesByCurrency(expenses = [], settlements = [], memberIds = []) {
+  const currencies = [...new Set([
+    ...(expenses || []).map((expense) => expense.currency || 'SGD'),
+    ...(settlements || []).map((settlement) => settlement.currency || 'SGD'),
+  ])].sort();
+
+  return Object.fromEntries(currencies.map((currency) => {
+    const currencyExpenses = (expenses || []).filter((expense) => (expense.currency || 'SGD') === currency);
+    const currencySettlements = (settlements || []).filter((settlement) => (settlement.currency || 'SGD') === currency);
+    return [currency, applySettlements(calculateBalances(currencyExpenses, memberIds), currencySettlements)];
+  }));
+}
+
 export function minimumTransactions(balanceMap) {
   const users = Object.keys(balanceMap || {}).sort((firstUser, secondUser) => firstUser.localeCompare(secondUser));
   const initialBalances = users.map((userId) => {

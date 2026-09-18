@@ -11,13 +11,9 @@ import UserAvatar from '../components/UserAvatar';
 import { db } from '../firebase/config';
 import useGroupExpenses from '../hooks/useGroupExpenses';
 import useMemberProfiles from '../hooks/useMemberProfiles';
-import { applySettlements, calculateBalances, minimumTransactions } from '../utils/settlement';
-import { calculateGroupBalances } from '../utils/expenseCalculations';
+import { calculateBalancesByCurrency, minimumTransactions } from '../utils/settlement';
+import { formatMoney } from '../utils/expenseCalculations';
 import '../expense-ui.css';
-
-function formatMoney(cents, currency) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(cents || 0) / 100);
-}
 
 function GroupDetails() {
   const { user, authLoading, profile } = useOutletContext();
@@ -122,14 +118,12 @@ function GroupDetails() {
   })), [memberIds, memberProfiles]);
   const currencies = useMemo(() => [...new Set([...expenses.map((expense) => expense.currency || 'SGD'), ...settlements.map((settlement) => settlement.currency || 'SGD')])], [expenses, settlements]);
   const totalByCurrency = expenses.reduce((totals, expense) => ({ ...totals, [expense.currency || 'SGD']: (totals[expense.currency || 'SGD'] || 0) + Number(expense.amountCents || 0) }), {});
-  const balancesByCurrency = useMemo(() => calculateGroupBalances(expenses, memberIds), [expenses, memberIds]);
+  const balancesByCurrency = useMemo(() => calculateBalancesByCurrency(expenses, settlements, memberIds), [expenses, memberIds, settlements]);
   const settlementData = useMemo(() => {
     const currencyList = currencies.length ? currencies : ['SGD'];
     try {
       const sections = currencyList.map((currency) => {
-        const currencyExpenses = expenses.filter((expense) => (expense.currency || 'SGD') === currency);
-        const currencySettlements = settlements.filter((settlement) => (settlement.currency || 'SGD') === currency);
-        const balances = applySettlements(calculateBalances(currencyExpenses, memberIds), currencySettlements);
+        const balances = balancesByCurrency[currency] || {};
         const transactions = minimumTransactions(balances);
         return { groupId, currency, balances, transactions, totalOutstandingCents: Object.values(balances).filter((balance) => balance > 0).reduce((total, balance) => total + balance, 0) };
       });
@@ -138,7 +132,7 @@ function GroupDetails() {
       console.error('[SplitIQ] Could not calculate settlements:', calculationError);
       return { sections: [], error: 'We could not calculate the settlement plan because one of the stored amounts is invalid.' };
     }
-  }, [currencies, expenses, groupId, memberIds, settlements]);
+  }, [balancesByCurrency, currencies, groupId]);
   const totalPayments = settlementData.sections.reduce((total, section) => total + section.transactions.length, 0);
   const showNotice = (message) => { setNotice(message); setTimeout(() => setNotice(''), 3500); };
 
