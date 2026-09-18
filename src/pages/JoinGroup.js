@@ -15,7 +15,7 @@ function isExpired(data) {
 }
 
 function JoinGroup() {
-  const { user } = useOutletContext();
+  const { user, profile } = useOutletContext();
   const { inviteCode } = useParams();
   const navigate = useNavigate();
   const [invite, setInvite] = useState(null);
@@ -69,7 +69,7 @@ function JoinGroup() {
       const inviteRef = doc(db, 'groupInvites', invite.code);
       const groupRef = doc(db, 'groups', invite.groupId);
       const activityRef = doc(collection(db, 'activities'));
-      const memberLabel = user.displayName || user.email || 'A new member';
+      const memberLabel = profile?.displayName || user.displayName || 'A new member';
       await runTransaction(db, async (transaction) => {
         const inviteSnapshot = await transaction.get(inviteRef);
         if (!inviteSnapshot.exists()) throw new Error('This invitation link could not be found.');
@@ -103,7 +103,7 @@ function JoinGroup() {
   };
 
   if (loading) return <div className="join-page"><section className="join-card join-card--loading" aria-live="polite"><div className="content-skeleton"></div><div className="content-skeleton content-skeleton--short"></div></section></div>;
-  return <div className="join-page"><section className="join-card" aria-labelledby="join-group-title"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button>{error && <div className="join-error" role="alert"><span aria-hidden="true">!</span><div><strong>Invitation unavailable</strong><p>{error}</p></div></div>}{invite && !error && <><p className="eyebrow eyebrow--dark">YOU’RE INVITED</p><h1 id="join-group-title">Join a shared group</h1><p className="join-subtitle">Someone invited you to keep shared spending clear and easy.</p><div className="join-group-preview"><span aria-hidden="true">{invite.groupEmoji || '◉'}</span><div><strong>{invite.groupName || 'Shared group'}</strong><small>{invite.memberCount ?? 'Several'} current member{invite.memberCount === 1 ? '' : 's'}</small></div></div>{alreadyMember ? <div className="join-notice" role="status"><strong>You’re already a member</strong><p>This group is already available in your workspace.</p><button className="button button--primary" type="button" onClick={() => navigate(`/groups/${invite.groupId}`)}>Open group <span aria-hidden="true">→</span></button></div> : success ? <div className="join-success" role="status"><span aria-hidden="true">✓</span><p>{success}</p></div> : <><button className="button button--primary join-accept-button" type="button" onClick={handleAccept} disabled={accepting}>{accepting ? 'Joining…' : 'Accept invitation'}<span aria-hidden="true">→</span></button><p className="join-helper">You’ll join using {user.email || 'your authenticated account'}.</p></>}</>}</section></div>;
+  return <div className="join-page"><section className="join-card" aria-labelledby="join-group-title"><button className="back-link" type="button" onClick={() => navigate('/groups')}>← Back to groups</button>{error && <div className="join-error" role="alert"><span aria-hidden="true">!</span><div><strong>Invitation unavailable</strong><p>{error}</p></div></div>}{invite && !error && <><p className="eyebrow eyebrow--dark">YOU’RE INVITED</p><h1 id="join-group-title">Join a shared group</h1><p className="join-subtitle">Someone invited you to keep shared spending clear and easy.</p><div className="join-group-preview"><span aria-hidden="true">{invite.groupEmoji || '◉'}</span><div><strong>{invite.groupName || 'Shared group'}</strong><small>{invite.memberCount ?? 'Several'} current member{invite.memberCount === 1 ? '' : 's'}</small></div></div>{alreadyMember ? <div className="join-notice" role="status"><strong>You’re already a member</strong><p>This group is already available in your workspace.</p><button className="button button--primary" type="button" onClick={() => navigate(`/groups/${invite.groupId}`)}>Open group <span aria-hidden="true">→</span></button></div> : success ? <div className="join-success" role="status"><span aria-hidden="true">✓</span><p>{success}</p></div> : <><button className="button button--primary join-accept-button" type="button" onClick={handleAccept} disabled={accepting}>{accepting ? 'Joining…' : 'Accept invitation'}<span aria-hidden="true">→</span></button><p className="join-helper">You’ll join using your authenticated SplitIQ account.</p></>}</>}</section></div>;
 }
 
 export default JoinGroup;

@@ -12,8 +12,7 @@ function SettleUpModal({ sections, members, user, loading, error, onClose }) {
   const [notice, setNotice] = useState('');
   const memberName = (userId) => {
     const member = members.find((item) => item.uid === userId);
-    if (userId === user.uid) return 'You';
-    return member?.email || 'Group member';
+    return member?.displayName || (userId === user.uid ? 'You' : 'Group member');
   };
 
   const markSettled = async (section, transaction) => {

@@ -1,10 +1,10 @@
 import { NavLink } from 'react-router-dom';
 import { useTheme } from '../ThemeContext';
+import UserAvatar from './UserAvatar';
 
-function Sidebar({ user, onSignOut, open, onClose }) {
+function Sidebar({ user, profile, onSignOut, open, onClose }) {
   const { theme, toggleTheme } = useTheme();
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Account';
-  const initials = displayName.slice(0, 1).toUpperCase();
+  const displayName = profile?.displayName || user?.displayName || 'Account';
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: '⌂' },
     { label: 'My Groups', path: '/groups', icon: '◉' },
@@ -23,7 +23,7 @@ function Sidebar({ user, onSignOut, open, onClose }) {
         </nav>
         <button className="sidebar-theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}><span aria-hidden="true">{theme === 'dark' ? '☼' : '◐'}</span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
         <div className="sidebar-spacer" />
-        <div className="sidebar-account"><div className="user-avatar">{initials}</div><div className="sidebar-account__identity"><strong>{displayName}</strong><small>{user?.email}</small></div><button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut}>↪</button></div>
+        <div className="sidebar-account"><UserAvatar profile={{ ...profile, displayName }} /><div className="sidebar-account__identity"><strong>{displayName}</strong><small>{user?.email}</small></div><button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut}>↪</button></div>
       </aside>
     </>
   );

@@ -4,12 +4,13 @@ import './index.css';
 import App from './App';
 import './theme.css';
 import { ThemeProvider } from './ThemeContext';
+import { ProfileProvider } from './ProfileContext';
 import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
-    <ThemeProvider><App /></ThemeProvider>
+    <ThemeProvider><ProfileProvider><App /></ProfileProvider></ThemeProvider>
   </React.StrictMode>
 );
 

@@ -9,6 +9,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { auth } from '../firebase/config';
+import { ensureUserProfile } from '../services/profileService';
 import '../auth.css';
 
 const firebaseErrorMessages = {
@@ -76,6 +77,7 @@ function Login({ user, authLoading }) {
       if (mode === 'signup') {
         const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(result.user, { displayName: displayName.trim() });
+        await ensureUserProfile(result.user);
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
