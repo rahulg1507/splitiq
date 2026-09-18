@@ -13,15 +13,16 @@ function recurringError(error) {
 
 function useRecurringExpenses({ groupIds = [], userId = '', enabled = true }) {
   const [templatesByGroup, setTemplatesByGroup] = useState({});
-  const [loading, setLoading] = useState(Boolean(enabled && groupIds.length));
+  const groupKey = [...new Set(groupIds.filter(Boolean))].sort().join('|');
+  const [loading, setLoading] = useState(Boolean(enabled && groupKey));
   const [materializing, setMaterializing] = useState(false);
   const [error, setError] = useState('');
   const processing = useRef(new Set());
-  const groupKey = groupIds.join('|');
 
   useEffect(() => {
     let active = true;
-    if (!enabled || !userId || !groupIds.length) {
+    const normalizedGroupIds = groupKey ? groupKey.split('|') : [];
+    if (!enabled || !userId || !normalizedGroupIds.length) {
       setTemplatesByGroup({});
       setLoading(false);
       setMaterializing(false);
@@ -32,7 +33,7 @@ function useRecurringExpenses({ groupIds = [], userId = '', enabled = true }) {
     setTemplatesByGroup({});
     setLoading(true);
     setError('');
-    const pending = new Set(groupIds);
+    const pending = new Set(normalizedGroupIds);
     const unsubscribers = [];
     const processDue = async (templates) => {
       const due = templates.flatMap((template) => getDueOccurrences(template).map((occurrenceDate) => ({ template, occurrenceDate })));
@@ -54,7 +55,7 @@ function useRecurringExpenses({ groupIds = [], userId = '', enabled = true }) {
       if (active) setMaterializing(false);
     };
 
-    groupIds.forEach((groupId) => {
+    normalizedGroupIds.forEach((groupId) => {
       unsubscribers.push(onSnapshot(collection(db, 'groups', groupId, 'recurringExpenses'), (snapshot) => {
         if (!active) return;
         const templates = snapshot.docs.map((templateDocument) => ({ id: templateDocument.id, ...templateDocument.data() })).sort((first, second) => String(first.nextOccurrenceDate || '').localeCompare(String(second.nextOccurrenceDate || '')));
@@ -75,7 +76,7 @@ function useRecurringExpenses({ groupIds = [], userId = '', enabled = true }) {
       active = false;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [enabled, groupKey, groupIds, userId]);
+  }, [enabled, groupKey, userId]);
 
   return { templatesByGroup, loading, materializing, error };
 }

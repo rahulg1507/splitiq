@@ -111,7 +111,8 @@ function GroupDetails() {
   }, [group, groupId]);
 
   const { expenses, loading: expensesLoading, error: expensesError } = useGroupExpenses(groupId, Boolean(group));
-  const recurring = useRecurringExpenses({ groupIds: group ? [groupId] : [], userId: user?.uid || '', enabled: Boolean(group) && !authLoading });
+  const recurringGroupIds = useMemo(() => (group ? [groupId] : []), [group, groupId]);
+  const recurring = useRecurringExpenses({ groupIds: recurringGroupIds, userId: user?.uid || '', enabled: Boolean(group) && !authLoading });
   const memberIds = useMemo(() => group?.members || [], [group?.members]);
   const { profiles: memberProfiles, loading: memberProfilesLoading, error: memberProfilesError } = useMemberProfiles(memberIds);
   const members = useMemo(() => memberIds.map((uid) => ({

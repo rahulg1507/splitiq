@@ -21,12 +21,13 @@ function useDashboardBalances({ user, groups, authLoading, groupsLoading }) {
 
   useEffect(() => {
     let active = true;
+    const currentGroupIds = groupKey ? groupKey.split('|') : [];
     if (authLoading || groupsLoading) {
       setLoading(true);
       setError('');
       return () => { active = false; };
     }
-    if (!userId || !groupIds.length) {
+    if (!userId || !currentGroupIds.length) {
       setExpensesByGroup({});
       setSettlementsByGroup({});
       setLoading(false);
@@ -38,15 +39,15 @@ function useDashboardBalances({ user, groups, authLoading, groupsLoading }) {
     setSettlementsByGroup({});
     setLoading(true);
     setError('');
-    const pending = new Set(groupIds.flatMap((groupId) => [`expenses-${groupId}`, `settlements-${groupId}`]));
+    const pending = new Set(currentGroupIds.flatMap((groupId) => [`expenses-${groupId}`, `settlements-${groupId}`]));
     const unsubscribers = [];
     const markLoaded = (key) => {
       pending.delete(key);
       if (!pending.size && active) setLoading(false);
     };
 
-    if (process.env.NODE_ENV !== 'production') console.debug('[SplitIQ] Dashboard financial listener diagnostics', { uid: userId, groupIds });
-    groupIds.forEach((groupId) => {
+    if (process.env.NODE_ENV !== 'production') console.debug('[SplitIQ] Dashboard financial listener diagnostics', { uid: userId, groupIds: currentGroupIds });
+    currentGroupIds.forEach((groupId) => {
       const expensesQuery = query(collection(db, 'expenses'), where('groupId', '==', groupId));
       unsubscribers.push(onSnapshot(expensesQuery, (snapshot) => {
         if (!active) return;
@@ -78,7 +79,7 @@ function useDashboardBalances({ user, groups, authLoading, groupsLoading }) {
       active = false;
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [authLoading, groupKey, groupsLoading, groupIds, userId]);
+  }, [authLoading, groupKey, groupsLoading, userId]);
 
   const balanceData = useMemo(() => {
     try {
