@@ -1,0 +1,10 @@
+.export-modal { width: min(650px, 100%); }
+.export-options { display: grid; gap: 9px; margin: 22px 0 0; padding: 0; border: 0; }
+.export-options legend { margin-bottom: 8px; color: var(--text-primary); font-size: 12px; font-weight: 800; }
+.export-option { display: flex; gap: 11px; align-items: flex-start; padding: 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-raised); color: var(--text-primary); cursor: pointer; }
+.export-option:hover, .export-option:focus-within, .export-option.is-selected { border-color: var(--indigo); background: color-mix(in srgb, var(--indigo) 9%, var(--surface)); }
+.export-option input { margin-top: 3px; accent-color: var(--indigo); }
+.export-option span { display: grid; gap: 4px; }
+.export-option strong { font-size: 13px; }
+.export-option small { color: var(--text-secondary); font-size: 11px; line-height: 1.45; }
+.export-privacy-note { margin-top: 18px; padding: 11px 12px; border-radius: 9px; background: color-mix(in srgb, var(--cyan) 8%, var(--surface)); color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
