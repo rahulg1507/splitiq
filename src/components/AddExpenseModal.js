@@ -13,6 +13,7 @@ import {
 } from '../utils/expenseCalculations';
 import { EXPENSE_CATEGORIES, normalizeCategory } from '../utils/categories';
 import { getNextOccurrence, todayDateKey } from '../utils/recurrence';
+import { buildExpenseNotification, createNotificationsForUsers } from '../services/notificationService';
 import '../expense.css';
 
 const categories = EXPENSE_CATEGORIES.map(({ label }) => label);
@@ -214,6 +215,20 @@ function AddExpenseModal({ group, user, profile, members: providedMembers, expen
         createdAt: serverTimestamp(),
       });
       await batch.commit();
+      if (shouldCreateExpense) {
+        try {
+          const recipientUids = [...new Set([...(participants || []), ...(expense?.participants || [])])];
+          await createNotificationsForUsers({
+            ...buildExpenseNotification({ type: isEditing ? 'expense_updated' : 'expense_created', actorName, description: description.trim(), amountCents, currency, groupName: group.name }),
+            recipientUids,
+            actorId: user.uid,
+            groupId: group.id,
+            relatedId: expenseRef.id,
+          });
+        } catch (notificationError) {
+          console.error('[SplitIQ] Expense saved, but notifications could not be created:', notificationError);
+        }
+      }
       onSaved({ action: recurring ? (shouldCreateExpense ? 'added and scheduled' : 'scheduled') : action, description: description.trim() });
       onClose();
     } catch (saveError) {

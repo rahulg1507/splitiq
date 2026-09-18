@@ -3,6 +3,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { db } from '../firebase/config';
 import UserAvatar from './UserAvatar';
 import { formatMoney } from '../utils/expenseCalculations';
+import { buildSettlementNotification, createNotificationsForUsers } from '../services/notificationService';
 import '../settlement.css';
 import '../settlement-ui.css';
 
@@ -77,6 +78,17 @@ function SettleUpModal({ sections = [], history = [], members = [], user, groupO
         createdAt: serverTimestamp(),
       });
       await batch.commit();
+      try {
+        await createNotificationsForUsers({
+          ...buildSettlementNotification({ actorName: memberName(user.uid), amountCents: transaction.amountCents, currency: section.currency, fromName: memberName(transaction.from), toName: memberName(transaction.to) }),
+          recipientUids: [transaction.from, transaction.to],
+          actorId: user.uid,
+          groupId: section.groupId,
+          relatedId: settlementReference.id,
+        });
+      } catch (notificationError) {
+        console.error('[SplitIQ] Settlement saved, but notifications could not be created:', notificationError);
+      }
       setSelectedPayment(null);
       setNote('');
       setNotice('Payment recorded. Balances are updating now.');

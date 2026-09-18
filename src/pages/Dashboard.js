@@ -4,6 +4,7 @@ import CreateGroupModal from '../components/CreateGroupModal';
 import GroupCard from '../components/GroupCard';
 import useDashboardBalances from '../hooks/useDashboardBalances';
 import useRecurringExpenses from '../hooks/useRecurringExpenses';
+import useBalanceNotifications from '../hooks/useBalanceNotifications';
 import useUserGroups from '../hooks/useUserGroups';
 import { formatMoney } from '../utils/expenseCalculations';
 import { todayDateKey } from '../utils/recurrence';
@@ -14,6 +15,7 @@ function Dashboard() {
   const financial = useDashboardBalances({ user, groups, authLoading, groupsLoading });
   const recurringGroupIds = useMemo(() => groups.map((group) => group.id), [groups]);
   const recurring = useRecurringExpenses({ groupIds: recurringGroupIds, userId: user?.uid || '', enabled: !authLoading && !groupsLoading });
+  useBalanceNotifications({ userId: user?.uid || '', groups, groupBalances: financial.groupBalances, loading: authLoading || groupsLoading || financial.loading, error: financial.error });
   const [modalOpen, setModalOpen] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [expenseMessage, setExpenseMessage] = useState('');

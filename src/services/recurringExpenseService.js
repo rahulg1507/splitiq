@@ -1,6 +1,7 @@
 import { doc, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { getDateForTimestamp, getNextOccurrence, getOccurrenceId } from '../utils/recurrence';
+import { buildRecurringDueNotification, createNotificationsForUsers } from './notificationService';
 
 function nextScheduleState(template, occurrenceDate) {
   const nextOccurrenceDate = getNextOccurrence(occurrenceDate, template.frequency, template.startDate);
@@ -15,7 +16,7 @@ export async function materializeRecurringOccurrence(template, occurrenceDate, a
   const occurredAt = getDateForTimestamp(occurrenceDate);
   if (!occurredAt) throw new Error('The recurring occurrence date is invalid.');
 
-  return runTransaction(db, async (transaction) => {
+  const result = await runTransaction(db, async (transaction) => {
     const templateSnapshot = await transaction.get(templateRef);
     const expenseSnapshot = await transaction.get(expenseRef);
     if (!templateSnapshot.exists()) return { created: false, reason: 'template-missing' };
@@ -58,4 +59,19 @@ export async function materializeRecurringOccurrence(template, occurrenceDate, a
     transaction.update(templateRef, { ...scheduleState, updatedAt: serverTimestamp() });
     return { created: !expenseSnapshot.exists(), expenseId: expenseRef.id };
   });
+  if (result.created) {
+    try {
+      await createNotificationsForUsers({
+        ...buildRecurringDueNotification({ description: template.description, groupName: template.groupName || 'your group', occurrenceDate }),
+        recipientUids: [actorUid],
+        actorId: actorUid,
+        groupId: template.groupId,
+        relatedId: template.id,
+        dedupeKey: `${template.id}_${occurrenceDate}`,
+      });
+    } catch (notificationError) {
+      console.error('[SplitIQ] Recurring expense materialized, but notification could not be created:', notificationError);
+    }
+  }
+  return result;
 }

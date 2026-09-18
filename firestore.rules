@@ -40,6 +40,127 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /users/{uid}/notifications/{notificationId} {
+      function validNotificationBase() {
+        return request.resource.data.keys().hasOnly(['type', 'title', 'message', 'groupId', 'relatedId', 'actorId', 'createdAt', 'read'])
+          && request.resource.data.type in ['expense_created', 'expense_updated', 'settlement_recorded', 'member_joined', 'recurring_due', 'balance_attention']
+          && request.resource.data.title is string
+          && request.resource.data.message is string
+          && request.resource.data.groupId is string
+          && request.resource.data.relatedId is string
+          && request.resource.data.actorId == request.auth.uid
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.read == false;
+      }
+
+      function notificationGroup() {
+        return get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data;
+      }
+
+      function notificationTargetIsMember() {
+        return exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+          && notificationGroup().members.hasAny([uid]);
+      }
+
+      function notificationActorIsMember() {
+        return notificationTargetIsMember() && notificationGroup().members.hasAny([request.auth.uid]);
+      }
+
+      function validExpenseNotification() {
+        return exists(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId))
+          && get(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId)).data.groupId == request.resource.data.groupId
+          && get(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId)).data.createdBy == request.auth.uid
+          && request.resource.data.type == 'expense_created';
+      }
+
+      function validExpenseUpdateNotification() {
+        return exists(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId))
+          && get(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId)).data.groupId == request.resource.data.groupId
+          && (get(/databases/$(database)/documents/expenses/$(request.resource.data.relatedId)).data.createdBy == request.auth.uid
+            || notificationGroup().createdBy == request.auth.uid)
+          && request.resource.data.type == 'expense_updated';
+      }
+
+      function validSettlementNotification() {
+        return exists(/databases/$(database)/documents/settlements/$(request.resource.data.relatedId))
+          && get(/databases/$(database)/documents/settlements/$(request.resource.data.relatedId)).data.groupId == request.resource.data.groupId
+          && get(/databases/$(database)/documents/settlements/$(request.resource.data.relatedId)).data.createdBy == request.auth.uid
+          && (get(/databases/$(database)/documents/settlements/$(request.resource.data.relatedId)).data.from == uid
+            || get(/databases/$(database)/documents/settlements/$(request.resource.data.relatedId)).data.to == uid)
+          && request.resource.data.type == 'settlement_recorded';
+      }
+
+      function validMemberJoinedNotification() {
+        return exists(/databases/$(database)/documents/activities/$(request.resource.data.relatedId))
+          && get(/databases/$(database)/documents/activities/$(request.resource.data.relatedId)).data.groupId == request.resource.data.groupId
+          && get(/databases/$(database)/documents/activities/$(request.resource.data.relatedId)).data.type == 'member_joined'
+          && get(/databases/$(database)/documents/activities/$(request.resource.data.relatedId)).data.userId == request.auth.uid
+          && request.resource.data.type == 'member_joined';
+      }
+
+      function validRecurringNotification() {
+        return uid == request.auth.uid
+          && exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/recurringExpenses/$(request.resource.data.relatedId))
+          && get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/recurringExpenses/$(request.resource.data.relatedId)).data.groupId == request.resource.data.groupId
+          && request.resource.data.type == 'recurring_due';
+      }
+
+      function validBalanceNotification() {
+        return uid == request.auth.uid && request.resource.data.type == 'balance_attention';
+      }
+
+      function notificationPreferenceAllows() {
+        return (request.resource.data.type in ['expense_created', 'expense_updated']
+          && (!exists(/databases/$(database)/documents/users/$(uid)/preferences/notifications)
+            || get(/databases/$(database)/documents/users/$(uid)/preferences/notifications).data.expenseUpdates != false))
+          || (request.resource.data.type == 'settlement_recorded'
+            && (!exists(/databases/$(database)/documents/users/$(uid)/preferences/notifications)
+              || get(/databases/$(database)/documents/users/$(uid)/preferences/notifications).data.settlementUpdates != false))
+          || (request.resource.data.type == 'member_joined'
+            && (!exists(/databases/$(database)/documents/users/$(uid)/preferences/notifications)
+              || get(/databases/$(database)/documents/users/$(uid)/preferences/notifications).data.memberUpdates != false))
+          || (request.resource.data.type == 'recurring_due'
+            && (!exists(/databases/$(database)/documents/users/$(uid)/preferences/notifications)
+              || get(/databases/$(database)/documents/users/$(uid)/preferences/notifications).data.recurringReminders != false))
+          || (request.resource.data.type == 'balance_attention'
+            && (!exists(/databases/$(database)/documents/users/$(uid)/preferences/notifications)
+              || get(/databases/$(database)/documents/users/$(uid)/preferences/notifications).data.balanceReminders != false));
+      }
+
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && validNotificationBase()
+        && notificationPreferenceAllows()
+        && notificationActorIsMember()
+        && (
+          validExpenseNotification()
+          || validExpenseUpdateNotification()
+          || validSettlementNotification()
+          || validMemberJoinedNotification()
+          || validRecurringNotification()
+          || validBalanceNotification()
+        );
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/preferences/{preferenceId} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && preferenceId == 'notifications'
+        && request.resource.data.keys().hasOnly(['expenseUpdates', 'settlementUpdates', 'memberUpdates', 'recurringReminders', 'balanceReminders', 'updatedAt'])
+        && request.resource.data.expenseUpdates is bool
+        && request.resource.data.settlementUpdates is bool
+        && request.resource.data.memberUpdates is bool
+        && request.resource.data.recurringReminders is bool
+        && request.resource.data.balanceReminders is bool;
+      allow delete: if false;
+    }
+
     match /publicProfiles/{uid} {
       allow get: if signedIn();
       allow list: if false;

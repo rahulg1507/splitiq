@@ -13,6 +13,7 @@ import GroupReport from './pages/GroupReport';
 import Activity from './pages/Activity';
 import Settings from './pages/Settings';
 import JoinGroup from './pages/JoinGroup';
+import Notifications from './pages/Notifications';
 import AppLayout from './components/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -43,6 +44,7 @@ function App() {
           <Route path="/groups/:groupId/report" element={<GroupReport />} />
           <Route path="/groups/:groupId" element={<GroupDetails />} />
           <Route path="/activity" element={<Activity />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/join/:inviteCode" element={<JoinGroup />} />
         </Route>

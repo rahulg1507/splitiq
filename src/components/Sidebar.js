@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useTheme } from '../ThemeContext';
 import UserAvatar from './UserAvatar';
+import NotificationCenter from './NotificationCenter';
 
 function Sidebar({ user, profile, onSignOut, open, onClose }) {
   const { theme, toggleTheme } = useTheme();
@@ -21,6 +22,7 @@ function Sidebar({ user, profile, onSignOut, open, onClose }) {
         <nav className="sidebar-nav" aria-label="App navigation">
           {navItems.map((item) => <NavLink key={item.label} to={item.path} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`} onClick={onClose}><span aria-hidden="true">{item.icon}</span>{item.label}</NavLink>)}
         </nav>
+        <div className="sidebar-notifications"><NotificationCenter user={user} /></div>
         <button className="sidebar-theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}><span aria-hidden="true">{theme === 'dark' ? '☼' : '◐'}</span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
         <div className="sidebar-spacer" />
         <div className="sidebar-account"><UserAvatar profile={{ ...profile, displayName }} /><div className="sidebar-account__identity"><strong>{displayName}</strong><small>{user?.email}</small></div><button className="icon-button" type="button" aria-label="Sign out" title="Sign out" onClick={onSignOut}>↪</button></div>

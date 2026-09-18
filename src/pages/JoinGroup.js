@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { arrayUnion, collection, doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { db } from '../firebase/config';
+import { buildMemberJoinedNotification, createNotificationsForUsers } from '../services/notificationService';
 import '../invite.css';
 
 function inviteError(error) {
@@ -92,6 +93,19 @@ function JoinGroup() {
           createdAt: serverTimestamp(),
         });
       });
+      try {
+        const updatedGroupSnapshot = await getDoc(groupRef);
+        const recipientUids = (updatedGroupSnapshot.data()?.members || []).filter((uid) => uid !== user.uid);
+        await createNotificationsForUsers({
+          ...buildMemberJoinedNotification({ actorName: memberLabel, groupName: invite.groupName || 'the group' }),
+          recipientUids,
+          actorId: user.uid,
+          groupId: invite.groupId,
+          relatedId: activityRef.id,
+        });
+      } catch (notificationError) {
+        console.error('[SplitIQ] Member joined, but notifications could not be created:', notificationError);
+      }
       setSuccess(`You joined ${invite.groupName || 'the group'}. Redirecting…`);
       setTimeout(() => navigate(`/groups/${invite.groupId}`, { replace: true }), 900);
     } catch (acceptError) {
