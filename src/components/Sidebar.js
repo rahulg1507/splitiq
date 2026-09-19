@@ -1,9 +1,10 @@
+import { forwardRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTheme } from '../ThemeContext';
 import UserAvatar from './UserAvatar';
 import NotificationCenter from './NotificationCenter';
 
-function Sidebar({ user, profile, onSignOut, open, onClose }) {
+const Sidebar = forwardRef(function Sidebar({ user, profile, onSignOut, open, onClose }, ref) {
   const { theme, toggleTheme } = useTheme();
   const displayName = profile?.displayName || user?.displayName || 'Account';
   const navItems = [
@@ -16,8 +17,8 @@ function Sidebar({ user, profile, onSignOut, open, onClose }) {
   return (
     <>
       {open && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`sidebar ${open ? 'sidebar--open' : ''}`}>
-        <NavLink className="app-brand" to="/dashboard" onClick={onClose}><span className="brand-mark" aria-hidden="true">ϟ</span>SplitIQ</NavLink>
+      <aside ref={ref} className={`sidebar ${open ? 'sidebar--open' : ''}`} role={open ? 'dialog' : undefined} aria-label="Main navigation" aria-modal={open ? 'true' : undefined}>
+        <NavLink className="app-brand" data-sidebar-focus to="/dashboard" onClick={onClose}><span className="brand-mark" aria-hidden="true">ϟ</span>SplitIQ</NavLink>
         <p className="sidebar-label">Workspace</p>
         <nav className="sidebar-nav" aria-label="App navigation">
           {navItems.map((item) => <NavLink key={item.label} to={item.path} className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`} onClick={onClose}><span aria-hidden="true">{item.icon}</span>{item.label}</NavLink>)}
@@ -29,6 +30,6 @@ function Sidebar({ user, profile, onSignOut, open, onClose }) {
       </aside>
     </>
   );
-}
+});
 
 export default Sidebar;

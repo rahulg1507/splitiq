@@ -1,0 +1,441 @@
+/* Shared responsive rules. Component styles remain the source of truth for appearance. */
+*,
+*::before,
+*::after {
+  min-width: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+button,
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+.app-layout,
+.app-main,
+.app-content,
+.page-view {
+  width: 100%;
+  min-width: 0;
+}
+
+.app-content {
+  width: min(100%, 1160px);
+  padding: clamp(24px, 4vw, 44px) clamp(16px, 3vw, 36px) clamp(42px, 5vw, 70px);
+}
+
+.page-header,
+.detail-header {
+  min-width: 0;
+}
+
+.page-header > *,
+.detail-header > *,
+.detail-heading > div {
+  min-width: 0;
+}
+
+.page-header h1,
+.detail-heading h1,
+.report-header h1,
+.modal-heading h2 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.page-subtitle,
+.group-card__meta,
+.account-note__email,
+.member-list strong,
+.member-list small,
+.expense-card__title p,
+.expense-share span,
+.recurring-card__details,
+.notification-item__content,
+.notification-preference {
+  overflow-wrap: anywhere;
+}
+
+.summary-grid,
+.dashboard-group-grid,
+.groups-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.details-content-grid {
+  grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr);
+}
+
+.expense-share-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+}
+
+.expense-card__title h3,
+.group-card h3,
+.recurring-card h3 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.expense-card__meta,
+.share-row,
+.settlement-payment,
+.settlement-payment__route,
+.account-details > div {
+  min-width: 0;
+}
+
+.member-list li > span:not(.user-avatar),
+.settlement-payment__route > div,
+.share-person > span:last-child {
+  min-width: 0;
+}
+
+.member-list li > span:not(.user-avatar) {
+  overflow-wrap: anywhere;
+}
+
+.page-header__actions,
+.detail-header .page-header__actions,
+.modal-actions,
+.report-toolbar > div {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.modal-backdrop {
+  padding: clamp(12px, 4vh, 28px) clamp(12px, 3vw, 24px);
+}
+
+.create-modal,
+.expense-modal,
+.settlement-modal,
+.export-modal,
+.invite-modal,
+.recurring-modal,
+.expense-details-modal {
+  width: min(100%, 700px);
+  max-width: 100%;
+  min-width: 0;
+  max-height: calc(100dvh - clamp(24px, 8vh, 56px));
+  overflow-x: hidden;
+}
+
+.modal-heading,
+.modal-heading > div,
+.create-modal form,
+.create-modal fieldset {
+  min-width: 0;
+}
+
+.notification-popover {
+  right: auto;
+  left: calc(100% + 12px);
+  width: min(390px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: min(620px, calc(100dvh - 24px));
+  overflow-y: auto;
+}
+
+.notification-popover__heading {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.notification-item__content small,
+.notification-item__content strong {
+  overflow-wrap: anywhere;
+}
+
+.analytics-page,
+.notifications-page,
+.settings-page,
+.report-page {
+  width: 100%;
+  max-width: 1240px;
+}
+
+.analytics-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.analytics-breakdown__body {
+  grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
+}
+
+.analytics-member-table__head,
+.analytics-member-row {
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 100px) minmax(64px, 100px);
+}
+
+.analytics-expense-row {
+  min-width: 0;
+}
+
+.report-toolbar,
+.report-header,
+.report-section__heading {
+  min-width: 0;
+}
+
+.report-table-wrap {
+  max-width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 224px;
+  }
+
+  .app-content {
+    padding-inline: clamp(20px, 3vw, 30px);
+  }
+
+  .page-header,
+  .detail-header {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: min(280px, 88vw);
+  }
+
+  .sidebar--open {
+    transform: translateX(0);
+  }
+
+  .app-content {
+    width: 100%;
+    padding-inline: clamp(16px, 4vw, 28px);
+  }
+
+  .analytics-breakdown__body {
+    grid-template-columns: minmax(180px, 210px) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .details-content-grid,
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-nav {
+    max-width: 100%;
+  }
+
+  .theme-options {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  .recurring-card {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .recurring-card__actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .page-header,
+  .detail-header,
+  .report-toolbar {
+    gap: 17px;
+    margin-bottom: 26px;
+  }
+
+  .page-header__actions,
+  .detail-header .page-header__actions,
+  .report-toolbar > div {
+    width: 100%;
+  }
+
+  .page-header__actions .button,
+  .detail-header .page-header__actions .button,
+  .report-toolbar > div .button {
+    flex: 1 1 140px;
+  }
+
+  .summary-grid,
+  .dashboard-group-grid,
+  .groups-grid,
+  .analytics-summary-grid,
+  .analytics-two-column,
+  .analytics-breakdown__body,
+  .settings-form,
+  .report-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-card,
+  .settings-panel,
+  .print-report {
+    padding: clamp(17px, 4vw, 24px);
+  }
+
+  .analytics-member-table__head,
+  .analytics-member-row {
+    grid-template-columns: minmax(0, 1fr) 68px 68px;
+  }
+
+  .analytics-member-table__head,
+  .analytics-member-row,
+  .analytics-expense-row {
+    font-size: 11px;
+  }
+
+  .modal-actions {
+    justify-content: stretch;
+  }
+
+  .modal-actions .button {
+    flex: 1 1 130px;
+  }
+
+  .report-header {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 650px) {
+  .sidebar--open {
+    transform: none;
+  }
+
+  .notification-popover {
+    position: fixed;
+    top: max(70px, env(safe-area-inset-top) + 58px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - max(82px, env(safe-area-inset-top) + 70px));
+  }
+
+  .notifications-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .notifications-toolbar .button,
+  .notification-tabs {
+    width: 100%;
+  }
+
+  .notification-tabs button {
+    flex: 1;
+  }
+
+  .expense-form-grid,
+  .participant-grid,
+  .recurring-schedule-grid,
+  .recurrence-options,
+  .theme-options {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-field--wide {
+    grid-column: auto;
+  }
+
+  .settlement-payment {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settlement-payment .button,
+  .settlement-payment__permission {
+    width: 100%;
+    max-width: none;
+    text-align: left;
+  }
+
+  .settlement-payment__route {
+    flex-wrap: wrap;
+  }
+
+  .settings-panel--danger {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .report-stat-grid,
+  .report-currency-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-content {
+    padding-inline: 14px;
+  }
+
+  .mobile-topbar {
+    padding-inline: 14px;
+  }
+
+  .page-header h1,
+  .detail-heading h1,
+  .report-header h1 {
+    font-size: clamp(25px, 8vw, 30px);
+  }
+
+  .detail-heading {
+    align-items: flex-start;
+  }
+
+  .detail-emoji {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+  }
+
+  .detail-panel,
+  .settings-panel {
+    padding: 17px;
+  }
+
+  .create-modal {
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .modal-heading {
+    gap: 10px;
+  }
+
+  .modal-heading h2 {
+    font-size: 21px;
+  }
+
+  .modal-actions .button {
+    flex-basis: 100%;
+  }
+
+  .account-details > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .account-details dd {
+    text-align: left;
+  }
+}

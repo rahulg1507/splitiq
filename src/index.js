@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import './theme.css';
+import './responsive.css';
 import { ThemeProvider } from './ThemeContext';
 import { ProfileProvider } from './ProfileContext';
 import reportWebVitals from './reportWebVitals';
