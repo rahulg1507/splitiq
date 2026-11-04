@@ -1,70 +1,95 @@
-# Getting Started with Create React App
+# SplitIQ
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+**Split expenses with friends. Keep group balances clear.**
 
-## Available Scripts
+SplitIQ is a full-stack expense-sharing web application built with React and Firebase. It helps groups record shared expenses, understand who owes whom, and keep track of settlements and group activity.
 
-In the project directory, you can run:
+## What it does
 
-### `npm start`
+- **Create and join groups** to manage shared expenses with friends or housemates.
+- **Record shared expenses** with participants and supported split types.
+- **Track balances and settlements** so members can see what they owe or are owed.
+- **View group analytics and reports** to understand spending by category, member and time period.
+- **Stay up to date** through group activity and notifications.
+- **Manage recurring expenses** and review group history.
+- **Manage your account and preferences** through a dedicated settings area.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Screens and workflows
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The application includes a landing and login flow, a dashboard, group management, group details, analytics, reports, activity, notifications, settings and invitation-based group joining.
 
-### `npm test`
+## Tech stack
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+| Area | Technologies |
+|---|---|
+| Frontend | React 19, JavaScript, React Router |
+| Backend services | Firebase Authentication, Cloud Firestore |
+| Hosting | Firebase Hosting |
+| Testing | Jest / React Testing Library |
+| Development tooling | Create React App, npm |
 
-### `npm run build`
+## Architecture
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+SplitIQ is a client-side React application. Firebase Authentication provides user sign-in, while Cloud Firestore stores application data and supports live data subscriptions. React Router handles navigation and protected application routes.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Firestore security rules enforce authenticated access and validate important operations involving user profiles, groups, expenses, recurring expenses, settlements, notifications and invitations.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Run locally
 
-### `npm run eject`
+### Prerequisites
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+- Node.js and npm
+- Access to a Firebase project configured for the application
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### Setup
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```bash
+git clone https://github.com/rahulg1507/splitiq.git
+cd splitiq
+npm install
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+Configure the Firebase client settings expected by `src/firebase/config` using your own Firebase project. Do not commit private credentials or production secrets.
 
-## Learn More
+Start the development server:
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```bash
+npm start
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+Open [http://localhost:3000](http://localhost:3000).
 
-### Code Splitting
+### Tests and production build
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+```bash
+npm test
+npm run build
+```
 
-### Analyzing the Bundle Size
+The test command uses the Create React App test runner. The production build is generated in the `build/` directory.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## Project structure
 
-### Making a Progressive Web App
+```text
+src/
+  components/   Shared UI components and dialogs
+  hooks/        Reusable React hooks
+  pages/        Application routes and screens
+  utils/        Expense calculations, analytics and reporting helpers
+  firebase/     Firebase client configuration
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## Security notes
 
-### Advanced Configuration
+- Firestore rules require authentication for protected user and group data.
+- Group data access is scoped to group membership.
+- Expense, settlement and notification writes are subject to rule validation.
+- Configure Firebase using your own project credentials when running locally.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+## Scope
 
-### Deployment
+SplitIQ is a personal software project and is not a financial institution or payment processor. It helps users record and reason about shared expenses; it does not move money between users.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+## Author
 
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+**Rahul Ganesh** — [GitHub](https://github.com/rahulg1507)
